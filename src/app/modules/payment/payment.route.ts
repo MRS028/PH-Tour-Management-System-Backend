@@ -1,11 +1,18 @@
 import express from "express";
 import { PaymentController } from "./payment.controller";
+import { checkAuth } from "../../middlewares/checkAuth";
+import { Role } from "../user/user.interface";
 
 
 const router = express.Router();
 
 
-router.post("/init-payment/:bookingId", PaymentController.initPayment);
+router.post(
+  "/init-payment/:bookingId",
+  checkAuth(...Object.values(Role)),
+  PaymentController.initPayment,
+);
+// these three are called by SSLCommerz, so they stay public
 router.post("/success", PaymentController.successPayment);
 router.post("/fail", PaymentController.failPayment);
 router.post("/cancel", PaymentController.cancelPayment);

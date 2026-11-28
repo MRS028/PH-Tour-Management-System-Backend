@@ -18,7 +18,14 @@ const initPayment = async (bookingId: string) => {
     );
   }
 
-  const booking = await Booking.findById(payment.booking);
+  const booking = await Booking.findById(payment.booking).populate(
+    "user",
+    "name email phone address",
+  );
+
+  if (!booking?.user) {
+    throw new AppError(httpStatus.NOT_FOUND, "Booking user not found");
+  }
 
   const userAddress = (booking?.user as any).address;
   const userEmail = (booking?.user as any).email;

@@ -27,8 +27,8 @@ const tourSchema = new Schema<ITour>(
     arrivalLocation: { type: String },
     included: { type: [String] },
     excluded: { type: [String] },
-    aminities: { type: [String] },
-    tourPlan: { type: String },
+    amenities: { type: [String] },
+    tourPlan: { type: [String] },
     maxGuest: { type: Number },
     minAge: { type: Number },
     division: { type: Schema.Types.ObjectId, ref: "Division", required: true },
@@ -57,8 +57,7 @@ tourSchema.pre("findOneAndUpdate", async function (next) {
   const update = this.getUpdate() as Partial<ITour>;
    if (update.title) {
         const baseSlug = update.title.toLowerCase().split(" ").join("-")
-        let slug = `${baseSlug}`
-
+        let slug = `${baseSlug}-tour`
 
         let counter = 0;
         while (await Tour.exists({ slug })) {

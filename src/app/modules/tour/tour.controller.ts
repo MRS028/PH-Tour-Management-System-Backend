@@ -33,7 +33,13 @@ const getAllTours = catchAsync(async (req: Request, res: Response) => {
 });
 
 const updateTour = catchAsync(async (req: Request, res: Response) => {
-  const result = await TourService.updateTour(req.params.id, req.body);
+  const payload: Partial<ITour> = { ...req.body };
+  const files = req.files as Express.Multer.File[] | undefined;
+  // only send images when new files were uploaded, otherwise keep the old ones
+  if (files && files.length > 0) {
+    payload.images = files.map((file) => file.path);
+  }
+  const result = await TourService.updateTour(req.params.id, payload);
   sendResponse(res, {
     statusCode: 200,
     success: true,

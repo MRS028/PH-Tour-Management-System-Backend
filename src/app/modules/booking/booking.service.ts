@@ -7,6 +7,9 @@ import { BOOKING_STATUS, IBooking } from "./booking.interface";
 import { Booking } from "./booking.model";
 import { Tour } from "../tour/tour.model";
 import { SSLService } from "../sslcommerz/sslcommerz.service";
+import { JwtPayload } from "jsonwebtoken";
+import { Role } from "../user/user.interface";
+import { QueryBuilder } from "../../utils/QueryBuilder";
 
 const getTransactionId = () => {
   return `TRXN${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -106,19 +109,93 @@ const createBooking = async (payload: Partial<IBooking>, userId: string) => {
   }
 };
 
-const getUserBookings = async () => {
-  return {};
+const getUserBookings = async (userId: string) => {
+  return await Booking.find({ user: userId })
+    .sort("-createdAt")
+    .populate("tour", "title slug costFrom startDate endDate")
+    .populate("payment", "status amount transactionId");
 };
 
-const getBookingById = async () => {
-  return {};
-};
-const getAllBookings = async () => {
-  return {};
+const getBookingById = async (bookingId: string, decodedToken: JwtPayload) => {
+  const booking = await Booking.findById(bookingId)
+    .populate("user", "name email phone address")
+    .populate("tour", "title slug costFrom startDate endDate")
+    .populate("payment");
+
+  if (!booking) {
+    throw new AppError(httpStatus.NOT_FOUND, "Booking not found");
+  }
+
+  if (!isAdmin(decodedToken) && !isOwner(booking, decodedToken)) {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      "You are not allowed to view this booking",
+    );
+  }
+
+  return booking;
 };
 
-const updateBookingStatus = async () => {
-  return {};
+const getAllBookings = async (query: Record<string, string>) => {
+  const queryBuilder = new QueryBuilder(
+    Booking.find()
+      .populate("user", "name email phone")
+      .populate("tour", "title costFrom")
+      .populate("payment", "status amount transactionId"),
+    query,
+  );
+
+  const bookings = queryBuilder.filter().sort().fields().paginate();
+
+  const [data, meta] = await Promise.all([
+    bookings.build(),
+    queryBuilder.getMeta(),
+  ]);
+
+  return { data, meta };
+};
+
+const updateBookingStatus = async (
+  bookingId: string,
+  status: BOOKING_STATUS,
+  decodedToken: JwtPayload,
+) => {
+  const booking = await Booking.findById(bookingId);
+
+  if (!booking) {
+    throw new AppError(httpStatus.NOT_FOUND, "Booking not found");
+  }
+
+  // normal users can only cancel their own bookings
+  if (!isAdmin(decodedToken)) {
+    if (!isOwner(booking, decodedToken)) {
+      throw new AppError(
+        httpStatus.FORBIDDEN,
+        "You are not allowed to update this booking",
+      );
+    }
+    if (status !== BOOKING_STATUS.CANCELLED) {
+      throw new AppError(
+        httpStatus.FORBIDDEN,
+        "You can only cancel your booking",
+      );
+    }
+  }
+
+  booking.status = status;
+  await booking.save();
+
+  return booking;
+};
+
+const isAdmin = (decodedToken: JwtPayload) =>
+  decodedToken.role === Role.ADMIN || decodedToken.role === Role.SUPER_ADMIN;
+
+const isOwner = (booking: IBooking, decodedToken: JwtPayload) => {
+  // booking.user can be an ObjectId or a populated user document
+  const user = booking.user as any;
+  const ownerId = user?._id ? user._id.toString() : user?.toString();
+  return ownerId === decodedToken.id;
 };
 
 export const BookingService = {

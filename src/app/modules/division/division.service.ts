@@ -84,7 +84,13 @@ const updateDivision = async (id: string, payload: Partial<IDivision>) => {
 };
 
 const deleteDivision = async (id: string) => {
-  await Division.findByIdAndDelete(id);
+  const deletedDivision = await Division.findByIdAndDelete(id);
+
+  // remove the thumbnail from cloudinary too
+  if (deletedDivision?.thumbnail) {
+    await deleteFromCloudinary(deletedDivision.thumbnail);
+  }
+
   return null;
 };
 

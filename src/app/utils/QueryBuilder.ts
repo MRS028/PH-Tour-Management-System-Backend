@@ -65,7 +65,8 @@ export class QueryBuilder<T> {
     }
 
     async getMeta() {
-        const totalDocuments = await this.modelQuery.model.countDocuments()
+        // count only the documents that match the search/filter, not the whole collection
+        const totalDocuments = await this.modelQuery.model.countDocuments(this.modelQuery.getFilter())
 
         const page = Number(this.query.page) || 1
         const limit = Number(this.query.limit) || 10

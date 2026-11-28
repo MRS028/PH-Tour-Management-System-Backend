@@ -2,7 +2,7 @@
 import { deleteFromCloudinary } from "../../config/cloudinary.config";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { tourSearchableFields } from "./tour.constant";
-import { ITour, ITourType } from "./tour.interface";
+import { ITour } from "./tour.interface";
 import { Tour, TourType } from "./tour.model";
 
 const createTour = async (payload: ITour) => {
@@ -112,16 +112,14 @@ const updateTour = async (
 const deleteTour = async (id: string) => {
   return await Tour.findByIdAndDelete(id);
 };
-const createTourType = async (payload: ITourType) => {
-  const existingTourType = await TourType.findOne({ name: payload.name });
-  // console.log(existingTourType);
-  // console.log(payload)
+const createTourType = async (name: string) => {
+  const existingTourType = await TourType.findOne({ name });
 
   if (existingTourType) {
     throw new Error("Tour type already exists.");
   }
 
-  return await TourType.create({ name: payload });
+  return await TourType.create({ name });
 };
 const getAllTourTypes = async (query: Record<string, string>) => {
   const queryBuilder = new QueryBuilder(TourType.find(), query);
@@ -150,13 +148,13 @@ const getSingleTourType = async (id: string) => {
     data: tourType,
   };
 };
-const updateTourType = async (id: string, payload: ITourType) => {
+const updateTourType = async (id: string, name: string) => {
   const existingTourType = await TourType.findById(id);
   if (!existingTourType) {
     throw new Error("Tour type not found.");
   }
 
-  const updatedTourType = await TourType.findByIdAndUpdate(id, payload, {
+  const updatedTourType = await TourType.findByIdAndUpdate(id, { name }, {
     new: true,
   });
   return updatedTourType;

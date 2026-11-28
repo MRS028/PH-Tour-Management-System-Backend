@@ -1,4 +1,3 @@
-import httpStatus from "http-status-codes";
 import bcryptjs from "bcryptjs";
 // passportjs configuration
 import passport, { Profile } from "passport";
@@ -11,7 +10,6 @@ import { envVars } from "./env";
 import { User } from "../modules/user/user.model";
 import { Role } from "../modules/user/user.interface";
 import { Strategy as LocalStrateegy } from "passport-local";
-import AppError from "../errorHelpers/AppError";
 
 passport.use(
   new LocalStrateegy(
@@ -64,7 +62,7 @@ passport.use(
           isUserExist.password as string
         );
         if (!isPasswordMatched) {
-          throw new AppError(httpStatus.BAD_REQUEST, "incorrect password");
+          return done(null, false, { message: "Incorrect password" });
         }
 
         return done(null, isUserExist);

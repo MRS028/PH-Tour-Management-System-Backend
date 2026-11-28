@@ -19,8 +19,8 @@ export interface ITour {
   endDate?: Date;
   included?: string[];
   excluded?: string[];
-  aminities?: string[];
-  tourPlan?: string;
+  amenities?: string[];
+  tourPlan?: string[];
   maxGuest?: number;
   minAge?: number;
   division: Types.ObjectId;

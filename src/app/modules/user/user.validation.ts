@@ -17,7 +17,7 @@ export const createUserSchema = z.object({
     .optional(),
   phone: z
     .string({ message: "Phone Must be String" })
-    .regex(/^\+8801\d{9}|01\d{9}$/, {
+    .regex(/^(\+8801\d{9}|01\d{9})$/, {
       message:
         "Phone number must be valid for Bangladesh. Format: +8801XXXXXXXXX or 01XXXXXXXXX",
     })
@@ -26,7 +26,6 @@ export const createUserSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
-  id: z.string({ message: "ID must be a string" }).uuid(),
   name: z
     .string({ message: "Name Must be String" })
     .min(2, { message: "Name is too short" })
@@ -47,7 +46,7 @@ export const updateUserSchema = z.object({
     .optional(),
   phone: z
     .string({ message: "Phone Must be String" })
-    .regex(/^\+8801\d{9}|01\d{9}$/, {
+    .regex(/^(\+8801\d{9}|01\d{9})$/, {
       message:
         "Phone number must be valid for Bangladesh. Format: +8801XXXXXXXXX or 01XXXXXXXXX",
     })

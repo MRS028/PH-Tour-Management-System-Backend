@@ -38,10 +38,8 @@ import { envVars } from "../../config/env";
 // };
 
 const getNewAccessToken = async (refreshToken: string) => {
-  const newAccessToken = await createNewAccessTokenWithRefreshToken(
-    refreshToken
-  );
-  return { accessToken: newAccessToken };
+  // returns { accessToken: string }
+  return await createNewAccessTokenWithRefreshToken(refreshToken);
 };
 const resetPassword = async (oldPassword: string, newPassword: string, decodedToken: JwtPayload) => {
   const user = await User.findById(decodedToken.id);

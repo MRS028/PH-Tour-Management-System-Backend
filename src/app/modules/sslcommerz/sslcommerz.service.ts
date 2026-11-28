@@ -46,7 +46,8 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
     });
 
-    return response.data;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return response.data as any;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
   } catch (error: any) {
