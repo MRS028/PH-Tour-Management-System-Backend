@@ -1,3 +1,4 @@
+import { slugify } from "../../utils/slugify";
 import { model, Schema } from "mongoose";
 import { ITour, ITourType } from "./tour.interface";
 
@@ -42,7 +43,7 @@ const tourSchema = new Schema<ITour>(
 
 tourSchema.pre("save", async function (next) {
   if (this.isModified("title") || this.isNew) {
-    const baseSlug = this.title.toLowerCase().split(" ").join("-");
+    const baseSlug = slugify(this.title);
     let slug = `${baseSlug}-tour`;
     let counter = 0;
     while (await Tour.exists({ slug })) {
@@ -56,7 +57,7 @@ tourSchema.pre("save", async function (next) {
 tourSchema.pre("findOneAndUpdate", async function (next) {
   const update = this.getUpdate() as Partial<ITour>;
    if (update.title) {
-        const baseSlug = update.title.toLowerCase().split(" ").join("-")
+        const baseSlug = slugify(update.title)
         let slug = `${baseSlug}-tour`
 
         let counter = 0;

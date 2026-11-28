@@ -1,3 +1,4 @@
+import { slugify } from "../../utils/slugify";
 import { model, Schema } from "mongoose";
 import { IDivision } from "./division.interface";
 
@@ -16,7 +17,7 @@ const divisionSchema = new Schema<IDivision>({
 
 divisionSchema.pre("save", async function (next) {
     if (this.isModified("name") ) {
-        const baseSlug = this.name.toLowerCase().split(" ").join("-")
+        const baseSlug = slugify(this.name)
         let slug = `${baseSlug}-division`
 
         let counter = 0;
@@ -32,7 +33,7 @@ divisionSchema.pre("save", async function (next) {
 divisionSchema.pre("findOneAndUpdate", async function (next) {
     const update = this.getUpdate() as Partial<IDivision>;
         if (update.name) {
-            const baseSlug = update.name.toLowerCase().split(" ").join("-")
+            const baseSlug = slugify(update.name)
             let slug = `${baseSlug}-division`            
 
             let counter = 0;
