@@ -27,8 +27,6 @@ services:
         value: 30d
       - key: BCRYPT_SALT_ROUNDS
         value: "10"
-      - key: EXPRESS_SESSION_SECRET
-        generateValue: true
       - key: SUPER_ADMIN_EMAIL
         sync: false
       - key: SUPER_ADMIN_PASSWORD
