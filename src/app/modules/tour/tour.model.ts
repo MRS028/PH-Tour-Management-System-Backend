@@ -46,7 +46,8 @@ tourSchema.pre("save", async function (next) {
     const baseSlug = slugify(this.title);
     let slug = `${baseSlug}-tour`;
     let counter = 0;
-    while (await Tour.exists({ slug })) {
+    // ignore this tour itself when checking for duplicates
+    while (await Tour.exists({ slug, _id: { $ne: this._id } })) {
       slug = `${baseSlug}-tour-${counter++}`;
     }
     this.slug = slug;
@@ -61,8 +62,9 @@ tourSchema.pre("findOneAndUpdate", async function (next) {
         let slug = `${baseSlug}-tour`
 
         let counter = 0;
-        while (await Tour.exists({ slug })) {
-            slug = `${baseSlug}-tour-${counter++}` // dhaka-division-2
+        const selfId = this.getQuery()._id;
+        while (await Tour.exists({ slug, _id: { $ne: selfId } })) {
+            slug = `${baseSlug}-tour-${counter++}`
         }
 
         update.slug = slug

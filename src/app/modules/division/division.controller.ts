@@ -32,7 +32,8 @@ const getAllDivisions = catchAsync(async (req: Request, res: Response) => {
     statusCode: 200,
     success: true,
     message: "All divisions fetched successfully",
-    data: result,
+    data: result.data,
+    meta: result.meta,
   });
 });
 const getSingleDivision = catchAsync(async (req: Request, res: Response) => {

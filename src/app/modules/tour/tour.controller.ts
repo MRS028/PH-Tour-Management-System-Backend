@@ -3,14 +3,19 @@ import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { TourService } from "./tour.service";
 import { ITour } from "./tour.interface";
+import httpStatus from "http-status-codes";
+import AppError from "../../errorHelpers/AppError";
 
 
 const createTour = catchAsync(async (req: Request, res: Response) => {
+  const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+  if (files.length === 0) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Upload at least one image for the tour (field name: files)");
+  }
   const payload: ITour = {
     ...req.body,
-    images: req.files ? (req.files as Express.Multer.File[]).map(file => file.path) : [],
-  }
-  // console.log(payload);
+    images: files.map((file) => file.path),
+  };
   const result = await TourService.createTour(payload);
   sendResponse(res, {
     statusCode: 201,

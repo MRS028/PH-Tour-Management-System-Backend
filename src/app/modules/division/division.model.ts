@@ -21,7 +21,7 @@ divisionSchema.pre("save", async function (next) {
         let slug = `${baseSlug}-division`
 
         let counter = 0;
-        while (await Division.exists({ slug })) {
+        while (await Division.exists({ slug, _id: { $ne: this._id } })) {
             slug = `${baseSlug}-division-${counter++}`
         }
 
@@ -37,7 +37,7 @@ divisionSchema.pre("findOneAndUpdate", async function (next) {
             let slug = `${baseSlug}-division`            
 
             let counter = 0;
-            while (await Division.exists({ slug })) {
+            while (await Division.exists({ slug, _id: { $ne: this.getQuery()._id } })) {
                 slug = `${baseSlug}-division-${counter++}`
             }
 
