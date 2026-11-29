@@ -175,12 +175,30 @@ const updateBookingStatus = async (
         "You can only cancel your booking",
       );
     }
+    // paid bookings need a refund, which only the agency can arrange
+    if (booking.status !== BOOKING_STATUS.PENDING && booking.status !== BOOKING_STATUS.FAILED) {
+      throw new AppError(
+        httpStatus.BAD_REQUEST,
+        `This booking is ${booking.status}. Please contact us to cancel it.`,
+      );
+    }
   }
 
   booking.status = status;
   await booking.save();
 
-  return booking;
+  // keep the unpaid payment record in step with a cancelled booking
+  if (status === BOOKING_STATUS.CANCELLED) {
+    await Payment.updateOne(
+      { booking: booking._id, status: { $ne: PAYMENT_STATUS.PAID } },
+      { status: PAYMENT_STATUS.CANCELLED },
+    );
+  }
+
+  return booking.populate([
+    { path: "tour", select: "title slug costFrom thumbnail startDate endDate location" },
+    { path: "payment", select: "status amount transactionId" },
+  ]);
 };
 
 const isAdmin = (decodedToken: JwtPayload) =>
