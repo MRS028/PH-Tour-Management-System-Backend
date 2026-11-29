@@ -33,7 +33,7 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
     );
   }
 
-  const tour = await Tour.findById(payload.tour).select("title costFrom maxGuest startDate");
+  const tour = await Tour.findById(payload.tour).select("title costFrom maxGuest startDate minAge");
   if (!tour) {
     throw new AppError(httpStatus.NOT_FOUND, "Tour not found");
   }
@@ -61,6 +61,16 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
     }
   }
 
+  // everyone besides the person booking must be named (the guide's list and the hotels need it)
+  const coTravelers = (payload.coTravelers ?? []).map((c) => ({ ...c, phone: c.phone || undefined, idNumber: c.idNumber || undefined }));
+  if (coTravelers.length !== guestCount - 1) {
+    throw new AppError(httpStatus.BAD_REQUEST, `Please add the details of ${guestCount - 1} co-traveler${guestCount - 1 === 1 ? "" : "s"}`, { code: "CO_TRAVELERS_REQUIRED" });
+  }
+  if (tour.minAge) {
+    const young = coTravelers.find((c) => c.age < Number(tour.minAge));
+    if (young) throw new AppError(httpStatus.BAD_REQUEST, `This tour is for ages ${tour.minAge}+ (${young.name} is ${young.age})`, { code: "MIN_AGE" });
+  }
+
   // price is always worked out here, never taken from the browser
   const priced = await priceBooking({ tourId: String(tour._id), guestCount, userId, code: payload.couponCode });
   const amount = priced.total;
@@ -71,7 +81,7 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
 
   try {
     const [booking] = await Booking.create(
-      [{ user: userId, tour: tour._id, guestCount, status: BOOKING_STATUS.PENDING, ...(priced.coupon && { coupon: priced.coupon._id }) }],
+      [{ user: userId, tour: tour._id, guestCount, coTravelers, status: BOOKING_STATUS.PENDING, ...(priced.coupon && { coupon: priced.coupon._id }) }],
       { session },
     );
 

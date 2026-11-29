@@ -23,6 +23,16 @@ const bookingSchema = new Schema<IBooking>(
       default: BOOKING_STATUS.PENDING,
     },
     coupon: { type: Schema.Types.ObjectId, ref: "Coupon", index: true },
+    coTravelers: [
+      {
+        _id: false,
+        name: { type: String, required: true, trim: true, maxlength: 80 },
+        age: { type: Number, required: true, min: 0, max: 110 },
+        gender: { type: String, enum: ["male", "female", "other"], required: true },
+        phone: { type: String, trim: true, maxlength: 20 },
+        idNumber: { type: String, trim: true, maxlength: 30 },
+      },
+    ],
     guestCount: {
       type: Number,
       required: true,
