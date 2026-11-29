@@ -6,7 +6,7 @@ import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { AuthService } from "./auth.service";
 import AppError from "../../errorHelpers/AppError";
-import { setAuthCookie } from "../user/setCookie";
+import { clearAuthCookies, setAuthCookie } from "../user/setCookie";
 import { JwtPayload } from "jsonwebtoken";
 import { createUserToken } from "../../utils/userToken";
 import passport from "passport";
@@ -77,9 +77,7 @@ const getNewAccessToken = catchAsync(
 );
 const logout = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    // must match the options used in setAuthCookie
-    res.clearCookie("accessToken", { httpOnly: true, secure: false });
-    res.clearCookie("refreshToken", { httpOnly: true, secure: false });
+    clearAuthCookies(res);
 
     sendResponse(res, {
       success: true,

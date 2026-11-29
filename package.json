@@ -5,10 +5,12 @@
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
     "lint": "npx eslint ./src",
-    "seed:tours": "ts-node --transpile-only src/scripts/seedTours.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "seed:tours": "ts-node --transpile-only src/scripts/seedTours.ts"
   },
   "keywords": [],
   "author": "",
@@ -65,5 +67,8 @@
     "pdfkit": "^0.21.0",
     "socket.io": "^4.8.4",
     "zod": "^4.0.17"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
