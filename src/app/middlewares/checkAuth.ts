@@ -31,7 +31,7 @@ export const checkAuth =
       const isUserExist = await User.findOne({ email: verifiedToken.email });
 
       if (!isUserExist) {
-        throw new AppError(httpStatus.BAD_REQUEST, "User does not exist");
+        throw new AppError(httpStatus.UNAUTHORIZED, "User does not exist");
       }
       if (
         isUserExist.isActive === isActive.BLOCKED ||
@@ -46,10 +46,13 @@ export const checkAuth =
         throw new AppError(httpStatus.BAD_REQUEST, "User is deleted");
       }
 
-      if (!authRoles.includes(verifiedToken.role)) {
-        throw new AppError(403, "You are not permitted to view this route!!!");
+      // use the role stored in the database, not the one baked into the token at login,
+      // so promotions/demotions take effect immediately (tokens live for days)
+      const currentRole = isUserExist.role;
+      if (!authRoles.includes(currentRole)) {
+        throw new AppError(httpStatus.FORBIDDEN, "You are not permitted to view this route");
       }
-      req.user = verifiedToken;
+      req.user = { ...verifiedToken, id: String(isUserExist._id), role: currentRole };
       next();
     } catch (error) {
       next(error);
