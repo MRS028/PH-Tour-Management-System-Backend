@@ -44,7 +44,8 @@ export const refundBooking = async (bookingId: string, adminId: string, body: { 
   if (payment.status !== PAYMENT_STATUS.PAID) throw new AppError(httpStatus.BAD_REQUEST, "Only paid bookings can be refunded");
 
   const bankTranId = payment.paymentGatewayData?.bank_tran_id as string | undefined;
-  if (!bankTranId) {
+  const isTest = !!payment.paymentGatewayData?.test_payment;
+  if (!bankTranId && !isTest) {
     throw new AppError(httpStatus.BAD_REQUEST, "This payment has no SSLCommerz bank reference, so it can't be refunded automatically. Refund it from the SSLCommerz merchant panel.");
   }
 
@@ -56,8 +57,11 @@ export const refundBooking = async (bookingId: string, adminId: string, body: { 
   if (remarks.length > 200) throw new AppError(httpStatus.BAD_REQUEST, "Reason is too long (200 characters max)");
 
   const refundTransId = `RFND${Date.now()}${Math.floor(Math.random() * 1000)}`;
-  const result = await callRefundApi({
-    bank_tran_id: bankTranId,
+  // test-checkout payments never reached SSLCommerz, so there is nothing to refund there
+  const result = isTest
+    ? { APIConnect: "DONE", status: "success", refund_ref_id: `TEST-${refundTransId}`, errorReason: "" }
+    : await callRefundApi({
+    bank_tran_id: bankTranId as string,
     refund_trans_id: refundTransId,
     refund_amount: amount.toFixed(2),
     refund_remarks: remarks,
@@ -96,7 +100,10 @@ export const refreshRefundStatus = async (bookingId: string) => {
   const payment = await Payment.findOne({ booking: bookingId });
   if (!payment?.refund?.refundRefId) throw new AppError(httpStatus.NOT_FOUND, "No refund found for this booking");
 
-  const result = await callRefundApi({ refund_ref_id: payment.refund.refundRefId });
+  // a test-checkout refund is settled at once (no money ever moved)
+  const result = payment.refund.refundRefId.startsWith("TEST-")
+    ? { APIConnect: "DONE", status: "refunded", refunded_on: new Date().toISOString(), errorReason: "" }
+    : await callRefundApi({ refund_ref_id: payment.refund.refundRefId });
   const status = String(result.status ?? "").toLowerCase();
   if (result.APIConnect !== "DONE" || !["refunded", "processing", "cancelled"].includes(status)) {
     throw new AppError(httpStatus.BAD_GATEWAY, `SSLCommerz couldn't report the refund status: ${result.errorReason || "unknown reason"}`);

@@ -2,6 +2,7 @@ import express from "express";
 import { PaymentController } from "./payment.controller";
 import { checkAuth } from "../../middlewares/checkAuth";
 import { Role } from "../user/user.interface";
+import { TestCheckoutRoutes } from "../sslcommerz/test-checkout";
 
 
 const router = express.Router();
@@ -27,6 +28,8 @@ router.post("/fail", PaymentController.failPayment);
 router.post("/cancel", PaymentController.cancelPayment);
 // IPN: SSLCommerz confirms payments here even if the browser never comes back
 router.post("/ipn", PaymentController.ipnPayment);
+// development-only stand-in for the SSLCommerz page (404 unless PAYMENT_TEST_CHECKOUT is on)
+router.use(TestCheckoutRoutes);
 
 
 export const PaymentRoutes = router;
