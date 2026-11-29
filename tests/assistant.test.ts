@@ -39,3 +39,11 @@ describe("assistant: stripHtml", () => {
     expect(stripHtml("<b>Hi</b> there <script>alert(1)</script>")).toBe("Hi there alert(1)");
   });
 });
+
+describe("assistant: absolute links", () => {
+  it("turns made-up absolute site links into site paths", async () => {
+    const { stripHtml } = await import("../src/app/modules/assistant/assistant.service");
+    expect(stripHtml("[Haor](https://tourpro.com/tours/tanguar-haor)")).toBe("[Haor](/tours/tanguar-haor)");
+    expect(stripHtml("[Docs](https://example.org/other)")).toBe("[Docs](https://example.org/other)");
+  });
+});

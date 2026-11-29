@@ -17,6 +17,7 @@ import mongoose, { Types } from "mongoose";
 import { envVars } from "../app/config/env";
 import { Booking } from "../app/modules/booking/booking.model";
 import { Hotel, Vehicle } from "../app/modules/operations/operations.model";
+import { Coupon } from "../app/modules/coupon/coupon.model";
 import "../app/modules/division/division.model"; // registers the model used in populate
 import { Inquiry } from "../app/modules/inquiry/inquiry.model";
 import { Notification } from "../app/modules/notification/notification.model";
@@ -129,6 +130,7 @@ const removeDemo = async () => {
     users: (await User.deleteMany({ _id: { $in: ids } })).deletedCount,
     vehicles: (await Vehicle.collection.deleteMany({ demo: true })).deletedCount,
     hotels: (await Hotel.collection.deleteMany({ demo: true })).deletedCount,
+    coupons: (await Coupon.collection.deleteMany({ demo: true })).deletedCount,
   };
   await syncRatings();
   console.log("Removed demo data:", res);
@@ -349,6 +351,27 @@ const addDemo = async () => {
       })),
   );
 
+  // promo codes, and a few past bookings that used one
+  const chattogram = tours.find((t) => t.division?.name === "Chattogram")?.division as unknown as { _id: Types.ObjectId } | undefined;
+  const coupons = [
+    { code: "WINTER15", title: "Winter on the coast and in the hills", description: "15% off every Chattogram trip this winter: Cox's Bazar, Sajek, Bandarban, Rangamati and Saint Martin's.", type: "percent", value: 15, maxDiscount: 3000, minSpend: 8000, endsAt: new Date(now + 75 * DAY), divisions: chattogram ? [chattogram._id] : [], tours: [], isPublic: true },
+    { code: "FIRSTTRIP", title: "Your first trip with us", description: "10% off your first booking, any tour.", type: "percent", value: 10, maxDiscount: 1500, perUserLimit: 1, tours: [], divisions: [], isPublic: true },
+    { code: "HAOR1000", title: "Houseboat weekend", description: "৳1,000 off the Tanguar Haor houseboat trip for bookings of two or more.", type: "fixed", value: 1000, minSpend: 20000, usageLimit: 40, endsAt: new Date(now + 50 * DAY), tours: byTitle("Tanguar"), divisions: [], isPublic: true },
+    { code: "STUDENT20", title: "Student clubs", description: "20% off for university clubs (private code, shared on request).", type: "percent", value: 20, maxDiscount: 2000, perUserLimit: 3, tours: [], divisions: [], isPublic: false },
+    { code: "MONSOON10", title: "Monsoon specials", description: "10% off monsoon departures.", type: "percent", value: 10, maxDiscount: 1200, endsAt: new Date(now - 40 * DAY), tours: [], divisions: [], isPublic: true },
+  ].map((c) => ({ perUserLimit: 1, active: true, ...c, createdAt: new Date(now - 120 * DAY), updatedAt: new Date(now - 10 * DAY), demo: true }));
+  const insertedCoupons = await Coupon.collection.insertMany(coupons);
+  const firstTrip = insertedCoupons.insertedIds[1];
+  const used = bookings.filter((b) => b.status === "completed" || b.status === "confirmed").filter(() => rand() < 0.15);
+  for (const b of used) {
+    const p = payments.find((x) => (x.booking as Types.ObjectId).equals(b._id as Types.ObjectId));
+    if (!p) continue;
+    const original = Number(p.amount);
+    const discount = Math.min(1500, Math.round(original * 0.1));
+    await Booking.collection.updateOne({ _id: b._id as Types.ObjectId }, { $set: { coupon: firstTrip } });
+    await Payment.collection.updateOne({ _id: p._id as Types.ObjectId }, { $set: { originalAmount: original, discount, couponCode: "FIRSTTRIP", amount: original - discount } });
+  }
+
   // contact form messages
   const inquiryList: [string, string, string, string, number][] = [
     ["Plan a new trip", "We are six friends looking at Sajek or Bandarban in the second week of January. Which one is better for first-timers, and can you arrange a private jeep?", "new", "", 1],
@@ -424,7 +447,7 @@ const addDemo = async () => {
 
   const counts = bookings.reduce<Record<string, number>>((m, b) => ({ ...m, [b.status as string]: (m[b.status as string] ?? 0) + 1 }), {});
   console.log(`Added ${userDocs.length} travelers, ${guideDocs.length} guides, ${bookings.length} bookings`, counts);
-  console.log(`      ${fleet.length} vehicles, ${stays.length} partner hotels, ${reviewDocs.length} reviews, ${inquiryList.length} contact messages, ${feed.length} notifications for each of ${admins.length} admin(s)`);
+  console.log(`      ${coupons.length} promo codes (${used.length} bookings used one), ${fleet.length} vehicles, ${stays.length} partner hotels, ${reviewDocs.length} reviews, ${inquiryList.length} contact messages, ${feed.length} notifications for each of ${admins.length} admin(s)`);
   console.log(`Demo accounts sign in with password ${PASSWORD}, e.g. ${userDocs[0].email} or ${guideDocs[0].email}`);
 };
 

@@ -36,6 +36,7 @@ How to answer:
 - You can get things done, but only by preparing an action that the traveler confirms with a button in the chat:
   - book a tour: once they've chosen the tour and the number of travelers, call prepare_booking (check get_my_account first; if phone or address is missing, ask for them and use prepare_profile_update).
   - pay for or cancel an unpaid booking: prepare_payment / prepare_cancellation with the reference from get_my_bookings.
+  - offers: list_offers shows current promo codes; pass a code to prepare_booking as coupon_code when the traveler wants to use one.
   - message the planners (custom trips, groups over 10, refunds for paid bookings, special requests): prepare_message.
 - Buttons appear ONLY when you call a prepare_* tool. Never write HTML, code or a pretend button in your reply. When the traveler asks you to book, pay, cancel, save or send, call the matching prepare_* tool in that same turn.
 - After preparing an action, tell the traveler to press the button. Never say something is booked, paid, cancelled, saved or sent — it only happens when they press it.
@@ -95,6 +96,7 @@ export const unlinkUnknownTours = (text: string, cards: Map<string, TourCard>) =
 /** The reply is shown as markdown; drop any HTML the model writes (e.g. a pretend <button>). */
 export const stripHtml = (text: string) =>
   text
+    .replace(/\(https?:\/\/[^)\s]*?(\/(?:tours|offers|contact|account)[^)\s]*)\)/gi, "($1)")
     .replace(/<button[\s\S]*?<\/button>/gi, "")
     .replace(/<\/?[a-z][^>]*>/gi, "")
     .replace(/\n{3,}/g, "\n\n")

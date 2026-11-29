@@ -9,10 +9,11 @@ import { BOOKING_STATUS } from "../booking/booking.interface";
 import { INQUIRY_TOPICS } from "../inquiry/inquiry.model";
 import { Tour } from "../tour/tour.model";
 import { User } from "../user/user.model";
+import { CouponService, priceBooking } from "../coupon/coupon.service";
 
 export type AssistantAction =
   | { type: "signin"; reason: string }
-  | { type: "book"; tourId: string; slug: string; title: string; travelers: number; pricePerPerson: number; total: number; startDate?: string; seatsLeft: number | null }
+  | { type: "book"; tourId: string; slug: string; title: string; travelers: number; pricePerPerson: number; subtotal: number; discount: number; couponCode?: string; total: number; startDate?: string; seatsLeft: number | null }
   | { type: "pay"; bookingId: string; reference: string; title: string; amount: number }
   | { type: "cancel"; bookingId: string; reference: string; title: string }
   | { type: "profile"; userId: string; phone?: string; address?: string }
@@ -24,6 +25,14 @@ export interface ActionContext {
 }
 
 export const ACTION_TOOL_DEFINITIONS = [
+  {
+    type: "function",
+    function: {
+      name: "list_offers",
+      description: "Current public promo codes and discounts (code, discount, minimum spend, which tours, end date). Use when the traveler asks about offers, discounts or promo codes, or to suggest a code before booking.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
   {
     type: "function",
     function: {
@@ -43,6 +52,7 @@ export const ACTION_TOOL_DEFINITIONS = [
         properties: {
           slug: { type: "string", description: "Tour slug from search_tours." },
           travelers: { type: "number", description: "Number of travelers, 1–10." },
+          coupon_code: { type: "string", description: "Optional promo code the traveler gave or accepted (from list_offers)." },
         },
         required: ["slug", "travelers"],
       },
@@ -117,6 +127,25 @@ const findMyBooking = async (userId: string, reference: unknown) => {
 
 export const runActionTool = async (name: string, args: Record<string, unknown>, ctx: ActionContext) => {
   switch (name) {
+    case "list_offers": {
+      const offers = await CouponService.publicOffers();
+      return {
+        offers: offers.map((o) => ({
+          code: o.code,
+          title: o.title,
+          discount: o.type === "percent" ? `${o.value}% off${o.maxDiscount ? ` (max ${o.maxDiscount} BDT)` : ""}` : `${o.value} BDT off`,
+          minimum_booking_bdt: o.minSpend ?? null,
+          applies_to: (o.tours as unknown as { title: string }[]).length
+            ? (o.tours as unknown as { title: string; slug: string }[]).map((t) => ({ title: t.title, url: `/tours/${t.slug}` }))
+            : (o.divisions as unknown as { name: string }[]).length
+              ? (o.divisions as unknown as { name: string }[]).map((d) => `${d.name} tours`)
+              : "every tour",
+          ends: o.endsAt ? new Date(o.endsAt).toISOString().slice(0, 10) : null,
+        })),
+        page: "/offers",
+      };
+    }
+
     case "get_my_account": {
       if (!ctx.userId) return { signed_in: false, note: "Ask them to sign in to book or manage bookings." };
       const u = await User.findById(ctx.userId).select("name email isVerified phone address isActive");
@@ -155,6 +184,14 @@ export const runActionTool = async (name: string, args: Record<string, unknown>,
         if (travelers > seatsLeft) return { error: seatsLeft ? `Only ${seatsLeft} seat(s) left on this tour.` : "This tour is fully booked." };
       }
 
+      // same pricing as the real booking; an invalid code is reported back instead of silently dropped
+      const code = args.coupon_code ? String(args.coupon_code) : undefined;
+      let priced;
+      try {
+        priced = await priceBooking({ tourId: String(tour._id), guestCount: travelers, userId: ctx.userId, code });
+      } catch (e) {
+        return { error: `Promo code problem: ${(e as Error).message}. Ask whether to book without it.` };
+      }
       const action = {
         type: "book" as const,
         tourId: String(tour._id),
@@ -162,7 +199,10 @@ export const runActionTool = async (name: string, args: Record<string, unknown>,
         title: tour.title,
         travelers,
         pricePerPerson: tour.costFrom,
-        total: tour.costFrom * travelers,
+        subtotal: priced.subtotal,
+        discount: priced.discount,
+        couponCode: priced.coupon?.code,
+        total: priced.total,
         startDate: tour.startDate?.toISOString(),
         seatsLeft,
       };
