@@ -32,6 +32,11 @@ const tourSchema = new Schema<ITour>(
     tourPlan: { type: [String] },
     maxGuest: { type: Number },
     minAge: { type: Number },
+    // kept in sync by the review module (published reviews only)
+    ratingAvg: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
+    // users with the GUIDE role leading this tour
+    guides: [{ type: Schema.Types.ObjectId, ref: "User" }],
     division: { type: Schema.Types.ObjectId, ref: "Division", required: true },
     tourType: { type: Schema.Types.ObjectId, ref: "TourType", required: true },
   },

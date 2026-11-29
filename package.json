@@ -5,9 +5,13 @@
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
     "lint": "npx eslint ./src",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "seed:tours": "ts-node --transpile-only src/scripts/seedTours.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "seed:demo": "ts-node --transpile-only src/scripts/seedDemo.ts"
   },
   "keywords": [],
   "author": "",
@@ -30,10 +34,14 @@
     "@types/passport-google-oauth20": "^2.0.16",
     "@types/passport-jwt": "^4.0.1",
     "@types/passport-local": "^1.0.38",
+    "@types/pdfkit": "^0.17.7",
+    "@types/supertest": "^7.2.1",
     "eslint": "^9.33.0",
+    "supertest": "^7.3.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.2",
-    "typescript-eslint": "^8.39.1"
+    "typescript-eslint": "^8.39.1",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "axios": "^1.14.0",
@@ -43,7 +51,9 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.1",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
     "express-session": "^1.18.2",
+    "helmet": "^8.3.0",
     "http-status-codes": "^2.3.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.17.1",
@@ -55,6 +65,11 @@
     "passport-google-oauth20": "^2.0.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
+    "pdfkit": "^0.21.0",
+    "socket.io": "^4.8.4",
     "zod": "^4.0.17"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

@@ -11,6 +11,10 @@ import { User } from "../modules/user/user.model";
 import { isActive, Role } from "../modules/user/user.interface";
 import { Strategy as LocalStrateegy } from "passport-local";
 
+const INVALID_CREDENTIALS = "Invalid email or password";
+// compared against when there is no real hash, so failed logins always cost one bcrypt check
+const DUMMY_HASH = bcryptjs.hashSync("no-account-placeholder", Number(envVars.BCRYPT_SALT_ROUNDS) || 10);
+
 passport.use(
   new LocalStrateegy(
     {
@@ -20,55 +24,19 @@ passport.use(
     async (email, password, done) => {
       try {
         const isUserExist = await User.findOne({ email: email.toLowerCase().trim() });
-        if (!isUserExist) {
-          return done(null, false, { message: "No account found with this email" });
-        }
-        const isGoogleAuthenticated = isUserExist.auths?.some(
-          (auth) => auth.provider === "google"
-        );
-        if (isGoogleAuthenticated && !isUserExist.password) {
-          return done(null, false, {
-            message:
-              "User is authenticated with Google,if you want to login with credentials,please reset your password.",
-          });
-        }
-        const isFacebookAuthenticated = isUserExist.auths?.some(
-          (auth) => auth.provider === "facebook"
-        );
-        if (isFacebookAuthenticated) {
-          return done(null, false, {
-            message: "User is authenticated with Facebook",
-          });
-        }
-        const isTwitterAuthenticated = isUserExist.auths?.some(
-          (auth) => auth.provider === "twitter"
-        );
-        if (isTwitterAuthenticated) {
-          return done(null, false, {
-            message: "User is authenticated with Twitter",
-          });
-        }
-        const isGithubAuthenticated = isUserExist.auths?.some(
-          (auth) => auth.provider === "github"
-        );
-        if (isGithubAuthenticated) {
-          return done(null, false, {
-            message: "User is authenticated with Github",
-          });
-        }
 
-        if (!isUserExist.password) {
-          return done(null, false, { message: "This account has no password. Sign in with Google instead." });
-        }
-
+        // Unknown email, Google-only account (no password) and wrong password all get the same
+        // answer, and bcrypt always runs, so neither the message nor the timing reveals which
+        // emails have accounts. Google-only users can set a password via "Forgot password".
         const isPasswordMatched = await bcryptjs.compare(
-          password as string,
-          isUserExist.password as string
+          String(password ?? ""),
+          isUserExist?.password || DUMMY_HASH
         );
-        if (!isPasswordMatched) {
-          return done(null, false, { message: "Incorrect password" });
+        if (!isUserExist || !isUserExist.password || !isPasswordMatched) {
+          return done(null, false, { message: INVALID_CREDENTIALS });
         }
 
+        // from here on the caller has proved they know the password
         if (isUserExist.isDeleted) {
           return done(null, false, { message: "This account has been deleted" });
         }

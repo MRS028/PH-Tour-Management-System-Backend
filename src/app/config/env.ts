@@ -23,6 +23,12 @@ interface EnvConfig {
   CLOUDINARY_API_SECRET: string;
   CLOUDINARY_URL: string;
   CLOUDINARY_FOLDER: string;
+  /** optional — the AI travel assistant is off without AI_API_KEY */
+  AI: {
+    PROVIDER: string;
+    MODEL: string;
+    API_KEY?: string;
+  };
   /** optional — without it, development prints verification codes to the console */
   SMTP: {
     HOST?: string;
@@ -42,6 +48,8 @@ interface EnvConfig {
     SSL_COMMERZ_SUCCESS_FRONTEND_URL: string;
     SSL_COMMERZ_FAIL_FRONTEND_URL: string;
     SSL_COMMERZ_CANCEL_FRONTEND_URL: string;
+    /** optional: public URL of POST /payment/ipn (sent to SSLCommerz with each payment) */
+    SSL_COMMERZ_IPN_URL?: string;
   };
 }
 
@@ -106,6 +114,11 @@ const loadEnvVariables = (): EnvConfig => {
     CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET as string,
     CLOUDINARY_URL: process.env.CLOUDINARY_URL as string,
     CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER as string,
+    AI: {
+      PROVIDER: process.env.AI_PROVIDER || "openrouter",
+      MODEL: process.env.AI_MODEL || "google/gemma-4-26b-a4b-it",
+      API_KEY: process.env.AI_API_KEY || undefined,
+    },
     SMTP: {
       HOST: process.env.SMTP_HOST,
       PORT: Number(process.env.SMTP_PORT) || 587,
@@ -132,6 +145,7 @@ const loadEnvVariables = (): EnvConfig => {
         .SSL_COMMERZ_FAIL_FRONTEND_URL as string,
       SSL_COMMERZ_CANCEL_FRONTEND_URL: process.env
         .SSL_COMMERZ_CANCEL_FRONTEND_URL as string,
+      SSL_COMMERZ_IPN_URL: process.env.SSL_COMMERZ_IPN_URL || undefined,
     },
   };
 };

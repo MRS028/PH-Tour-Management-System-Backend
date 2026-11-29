@@ -1,4 +1,5 @@
 import express from "express";
+import { TourGuideRoutes } from "./tour.guides";
 
 import { checkAuth } from "../../middlewares/checkAuth";
 import { validateRequest } from "../../middlewares/validateRequest";
@@ -37,6 +38,8 @@ router.patch(
 router.delete("/tour-types/:id", checkAuth(Role.ADMIN, Role.SUPER_ADMIN), TourController.deleteTourType);
 
 /* --------------------- TOUR ROUTES ---------------------- */
+// guide assignment + guide roster (before /:slug so "guide" isn't read as a slug)
+router.use(TourGuideRoutes);
 router.get("/", TourController.getAllTours);
 
 router.post(

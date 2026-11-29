@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { UserControllers } from "./user.controller";
+import { registerLimiter } from "../../middlewares/rateLimiter";
 
 import { createUserSchema, updateUserSchema } from "./user.validation";
 import { multerUpload } from "../../config/multer.config";
@@ -13,6 +14,7 @@ const router = Router();
 
 router.post(
   "/register",
+  registerLimiter,
   validateRequest(createUserSchema),
   UserControllers.createUser
 );

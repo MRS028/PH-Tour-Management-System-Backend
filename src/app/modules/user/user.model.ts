@@ -29,6 +29,8 @@ const userSchema = new Schema<IUser>(
       default: isActive.ACTIVE,
     },
     isVerified: { type: Boolean, default: false },
+    // notification types this user has switched off (in-app + live)
+    notificationPrefs: { muted: { type: [String], default: [] } },
     auths: [authproviderSchema],
     // bookings: [{ type: Schema.Types.ObjectId, ref: "Booking" }],
     // guides: [{ type: Schema.Types.ObjectId, ref: "Guide" }],

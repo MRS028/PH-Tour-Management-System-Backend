@@ -22,6 +22,7 @@ const bookingSchema = new Schema<IBooking>(
       enum: Object.values(BOOKING_STATUS),
       default: BOOKING_STATUS.PENDING,
     },
+    coupon: { type: Schema.Types.ObjectId, ref: "Coupon", index: true },
     guestCount: {
       type: Number,
       required: true,

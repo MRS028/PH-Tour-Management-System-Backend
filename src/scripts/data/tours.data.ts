@@ -1,4 +1,4 @@
-/* Seed data: Bangladesh divisions, tour types and 12 ready-to-sell tour plans. */
+/* Seed data: Bangladesh divisions, tour types and 13 ready-to-sell tour plans. */
 
 const photo = (id: string, width = 1200) =>
   `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${width}&q=70`;
@@ -18,8 +18,13 @@ export const PHOTOS = {
   cloudHills: "1470071459604-3b5ec3a7fe05",
   travel: "1488646953014-85cb44e25828",
   resort: "1520250497591-112f2f40a3f4",
-  heritage: "1524492412937-b28074a5d7da",
-  river: "1476514525535-07fb3b4ae5f1", // boat on calm water
+  // photos taken in Bangladesh (checked by eye before use)
+  lalbagh: "1662563013196-f71e724704aa", // Lalbagh Fort, Old Dhaka
+  lalbaghPool: "1642752970033-dcf85e55cc7c", // Lalbagh Fort, water channel
+  terracotta: "1755103910345-75d436130217", // terracotta temple, north Bengal
+  wetlandBoat: "1585831781094-c8124c24b26e", // wooden boat on a haor / wetland
+  fishingBoat: "1608958435020-e8a7109ba809", // fishing boat on a tidal beach
+  river: "1714419865734-17871f615ccd", // wooden river boats
 };
 
 export const seedDivisions = [
@@ -27,8 +32,8 @@ export const seedDivisions = [
   { name: "Sylhet", thumbnail: photo(PHOTOS.greenHills), description: "Rolling tea gardens, swamp forests and crystal-clear rivers along the Meghalaya border." },
   { name: "Khulna", thumbnail: photo(PHOTOS.forest), description: "Gateway to the Sundarbans, the world's largest mangrove forest and home of the Royal Bengal tiger." },
   { name: "Barishal", thumbnail: photo(PHOTOS.river), description: "The land of rivers and floating markets, with Kuakata's sunrise-and-sunset beach." },
-  { name: "Rajshahi", thumbnail: photo(PHOTOS.heritage), description: "Ancient Buddhist viharas, terracotta temples and the mango orchards of the north." },
-  { name: "Dhaka", thumbnail: photo(PHOTOS.travel), description: "The capital: Mughal forts, old-town rickshaw rides and the historic Sonargaon." },
+  { name: "Rajshahi", thumbnail: photo(PHOTOS.terracotta), description: "Ancient Buddhist viharas, terracotta temples and the mango orchards of the north." },
+  { name: "Dhaka", thumbnail: photo(PHOTOS.lalbagh), description: "The capital: Mughal forts, old-town rickshaw rides and the historic Sonargaon." },
 ];
 
 export const seedTourTypes = ["Beach & Island", "Hill Tracks", "Nature & Wildlife", "Cultural & Heritage", "Adventure", "Relaxation"];
@@ -187,7 +192,7 @@ export const seedTours: SeedTour[] = [
     arrivalLocation: "Rangamati",
     maxGuest: 26,
     minAge: 3,
-    images: [photo(PHOTOS.lakeBoat), photo(PHOTOS.forestBridge), photo(PHOTOS.waterfall)],
+    images: [photo(PHOTOS.wetlandBoat), photo(PHOTOS.mistyHills), photo(PHOTOS.forestBridge)],
     included: [...standardIncluded, "Full-day private engine boat"],
     excluded: standardExcluded,
     amenities: ["Lake-view resort", "Boat ride", "Restaurant"],
@@ -257,7 +262,7 @@ export const seedTours: SeedTour[] = [
     arrivalLocation: "Kuakata",
     maxGuest: 30,
     minAge: 3,
-    images: [photo(PHOTOS.sunsetBeach), photo(PHOTOS.river)],
+    images: [photo(PHOTOS.fishingBoat), photo(PHOTOS.sunsetBeach), photo(PHOTOS.river)],
     included: [...standardIncluded, "Overnight launch cabin", "Motorbike beach tour"],
     excluded: standardExcluded,
     amenities: ["Beach hotel", "Restaurant"],
@@ -280,7 +285,7 @@ export const seedTours: SeedTour[] = [
     arrivalLocation: "Rajshahi",
     maxGuest: 22,
     minAge: 8,
-    images: [photo(PHOTOS.heritage), photo(PHOTOS.travel)],
+    images: [photo(PHOTOS.terracotta), photo(PHOTOS.travel)],
     included: [...standardIncluded, "Museum and site entry tickets", "Historian guide"],
     excluded: standardExcluded,
     amenities: ["City hotel", "Wi-Fi", "Restaurant"],
@@ -304,7 +309,7 @@ export const seedTours: SeedTour[] = [
     arrivalLocation: "Sonargaon",
     maxGuest: 18,
     minAge: 0,
-    images: [photo(PHOTOS.travel), photo(PHOTOS.heritage)],
+    images: [photo(PHOTOS.lalbagh), photo(PHOTOS.river), photo(PHOTOS.lalbaghPool)],
     included: ["AC microbus", "Lunch at a traditional restaurant", "Entry tickets", "Rickshaw ride", "Professional tour guide"],
     excluded: ["Personal expenses", "Tips"],
     amenities: ["Hotel pickup", "Bottled water"],
@@ -336,6 +341,29 @@ export const seedTours: SeedTour[] = [
       "Day 2: Cross to Nijhum Dwip, set up camp, evening deer walk in Chowdhury Khal.",
       "Day 3: Sunrise birdwatching, Kabirajer Char beach, campfire dinner.",
       "Day 4: Return via Hatiya to Dhaka.",
+    ],
+  },
+  {
+    title: "Tanguar Haor Houseboat Weekend",
+    division: "Sylhet",
+    tourType: "Nature & Wildlife",
+    description: "Two nights on a wooden houseboat on Tanguar Haor, the wetland under the Meghalaya hills: swamp forest, migratory birds and swimming in clear water at Niladri Lake.",
+    location: "Tanguar Haor, Sunamganj",
+    costFrom: 10800,
+    startDate: "2027-02-19",
+    endDate: "2027-02-21",
+    departureLocation: "Dhaka (Sayedabad)",
+    arrivalLocation: "Tahirpur, Sunamganj",
+    maxGuest: 16,
+    minAge: 8,
+    images: [photo(PHOTOS.wetlandBoat), photo(PHOTOS.greenHills), photo(PHOTOS.river)],
+    included: ["AC bus from Dhaka", "Two nights on a houseboat (shared cabins)", "All meals on board", "Local boat guide", "Life jackets"],
+    excluded: standardExcluded,
+    amenities: ["Houseboat deck", "Swimming stops", "Birdwatching"],
+    tourPlan: [
+      "Day 1: Overnight bus to Sunamganj, board the houseboat at Tahirpur, cruise into the haor and watch the hills at sunset.",
+      "Day 2: Watchtower and swamp forest by small boat, swim at Niladri Lake, evening at Jadukata river.",
+      "Day 3: Sunrise birdwatching, back to Tahirpur, evening bus to Dhaka.",
     ],
   },
 ];

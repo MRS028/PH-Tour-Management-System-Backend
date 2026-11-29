@@ -9,8 +9,21 @@ import morgan from "morgan";
 import passport from "passport";
 import expressSession from "express-session";
 import { envVars } from "./app/config/env";
+import helmet from "helmet";
+import { apiLimiter } from "./app/middlewares/rateLimiter";
+import { SitemapRoutes } from "./app/modules/seo/sitemap.route";
 
 const app = express();
+
+// behind Render/Railway/Vercel the client IP comes from X-Forwarded-For (needed for rate limiting)
+if (envVars.NODE_ENV === "production") app.set("trust proxy", 1);
+
+app.use(
+  helmet({
+    // invoices and other API files may be opened from the frontend origin
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 app.use(
   expressSession({
     secret: envVars.EXPRESS_SESSION_SECRET,
@@ -22,7 +35,7 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 app.use(
   cors({
     // production: only FRONTEND_URL. development: also any localhost port (Vite may pick 3000, 3001, 5173…)
@@ -39,7 +52,9 @@ app.use(
 app.use(morgan("dev"));
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/api/v1", router);
+app.use("/api/v1", apiLimiter, router);
+// served at the root so the frontend host can proxy /sitemap.xml to it
+app.use(SitemapRoutes);
 
 app.get("/", (req: Request, res: Response) => {
   res.status(200).json({

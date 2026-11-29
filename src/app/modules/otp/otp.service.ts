@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import httpStatus from "http-status-codes";
 import AppError from "../../errorHelpers/AppError";
+import { envVars } from "../../config/env";
+import { emailLayout } from "../../utils/emailLayout";
 import { sendEmail } from "../../utils/sendEmail";
 import { User } from "../user/user.model";
 import { Otp } from "./otp.model";
@@ -17,11 +19,21 @@ const sendVerificationOtp = async (email: string) => {
   const normalized = email.toLowerCase().trim();
   const user = await User.findOne({ email: normalized });
 
-  if (!user) {
-    throw new AppError(httpStatus.NOT_FOUND, "No account found with this email");
-  }
+  const result = { email: normalized, expiresInMinutes: OTP_TTL_MINUTES, resendAfterSeconds: RESEND_COOLDOWN_SECONDS };
+
+  // Same response whether or not the account exists or is already verified,
+  // so this endpoint can't be used to find out who has an account.
+  if (!user || user.isDeleted) return result;
   if (user.isVerified) {
-    throw new AppError(httpStatus.BAD_REQUEST, "This email is already verified. Please log in.", { code: "ALREADY_VERIFIED" });
+    const content = emailLayout({
+      badge: { text: "Already verified", color: "#16A34A" },
+      title: "Your email is already verified",
+      intro: `Hi ${user.name.split(" ")[0]}, someone asked for a verification code for this address, but your TourPro account is already verified. You can sign in right away.`,
+      cta: { text: "Sign in", url: `${envVars.FRONTEND_URL}/login` },
+      outro: "If you didn't request this, you can ignore this email.",
+    });
+    sendEmail({ to: normalized, subject: "Your TourPro email is already verified", ...content }).catch(() => undefined);
+    return result;
   }
 
   const existing = await Otp.findOne({ email: normalized });
@@ -43,7 +55,7 @@ const sendVerificationOtp = async (email: string) => {
 
   await sendEmail({ to: normalized, ...verificationEmail(user.name, code, OTP_TTL_MINUTES) });
 
-  return { email: normalized, expiresInMinutes: OTP_TTL_MINUTES, resendAfterSeconds: RESEND_COOLDOWN_SECONDS };
+  return result;
 };
 
 /** Checks the code and marks the user as verified. */

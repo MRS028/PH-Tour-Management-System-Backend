@@ -12,10 +12,21 @@ router.post(
   checkAuth(...Object.values(Role)),
   PaymentController.initPayment,
 );
-// these three are called by SSLCommerz, so they stay public
+// invoice PDF for a paid booking (owner or admin)
+router.get(
+  "/invoice/:bookingId",
+  checkAuth(...Object.values(Role)),
+  PaymentController.downloadInvoice,
+);
+// refunds (admin)
+router.post("/refund/:bookingId", checkAuth(Role.ADMIN, Role.SUPER_ADMIN), PaymentController.refund);
+router.get("/refund/:bookingId/status", checkAuth(Role.ADMIN, Role.SUPER_ADMIN), PaymentController.refundStatus);
+// these are called by SSLCommerz, so they stay public
 router.post("/success", PaymentController.successPayment);
 router.post("/fail", PaymentController.failPayment);
 router.post("/cancel", PaymentController.cancelPayment);
+// IPN: SSLCommerz confirms payments here even if the browser never comes back
+router.post("/ipn", PaymentController.ipnPayment);
 
 
 export const PaymentRoutes = router;

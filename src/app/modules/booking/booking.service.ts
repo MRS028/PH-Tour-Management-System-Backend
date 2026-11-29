@@ -11,6 +11,8 @@ import { SSLService } from "../sslcommerz/sslcommerz.service";
 import { JwtPayload } from "jsonwebtoken";
 import { Role } from "../user/user.interface";
 import { QueryBuilder } from "../../utils/QueryBuilder";
+import { onBookingEvent } from "./booking.events";
+import { priceBooking } from "../coupon/coupon.service";
 
 const getTransactionId = () => {
   return `TRXN${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -21,7 +23,7 @@ const getTransactionId = () => {
  * if error-> delete created booking and payment (if created) to maintain data integrity
  */
 
-const createBooking = async (payload: Partial<IBooking>, userId: string) => {
+const createBooking = async (payload: Partial<IBooking> & { couponCode?: string }, userId: string) => {
   const user = await User.findById(userId);
   if (!user?.phone || !user?.address) {
     throw new AppError(
@@ -59,7 +61,9 @@ const createBooking = async (payload: Partial<IBooking>, userId: string) => {
     }
   }
 
-  const amount = Number(tour.costFrom) * guestCount;
+  // price is always worked out here, never taken from the browser
+  const priced = await priceBooking({ tourId: String(tour._id), guestCount, userId, code: payload.couponCode });
+  const amount = priced.total;
   const transactionId = getTransactionId();
 
   const session = await Booking.startSession();
@@ -67,12 +71,22 @@ const createBooking = async (payload: Partial<IBooking>, userId: string) => {
 
   try {
     const [booking] = await Booking.create(
-      [{ user: userId, tour: tour._id, guestCount, status: BOOKING_STATUS.PENDING }],
+      [{ user: userId, tour: tour._id, guestCount, status: BOOKING_STATUS.PENDING, ...(priced.coupon && { coupon: priced.coupon._id }) }],
       { session },
     );
 
     const [payment] = await Payment.create(
-      [{ booking: booking._id, amount, status: PAYMENT_STATUS.PENDING, transactionId }],
+      [
+        {
+          booking: booking._id,
+          amount,
+          originalAmount: priced.subtotal,
+          discount: priced.discount,
+          ...(priced.coupon && { couponCode: priced.coupon.code }),
+          status: PAYMENT_STATUS.PENDING,
+          transactionId,
+        },
+      ],
       { session },
     );
 
@@ -94,8 +108,9 @@ const createBooking = async (payload: Partial<IBooking>, userId: string) => {
 
     const populated = await Booking.findById(booking._id)
       .populate("tour", "title slug costFrom thumbnail startDate")
-      .populate("payment", "status amount transactionId");
+      .populate("payment", "status amount originalAmount discount couponCode transactionId refund.amount refund.status refund.requestedAt refund.refundedOn");
 
+    onBookingEvent(String(booking._id), "created");
     return { booking: populated, paymentUrl: sslPayment.GatewayPageURL as string };
   } catch (error: any) {
     await session.abortTransaction();
@@ -108,7 +123,7 @@ const getUserBookings = async (userId: string) => {
   return await Booking.find({ user: userId })
     .sort("-createdAt")
     .populate("tour", "title slug costFrom thumbnail startDate endDate location")
-    .populate("payment", "status amount transactionId");
+    .populate("payment", "status amount originalAmount discount couponCode transactionId refund.amount refund.status refund.requestedAt refund.refundedOn");
 };
 
 const getBookingById = async (bookingId: string, decodedToken: JwtPayload) => {
@@ -136,7 +151,7 @@ const getAllBookings = async (query: Record<string, string>) => {
     Booking.find()
       .populate("user", "name email phone")
       .populate("tour", "title slug costFrom thumbnail startDate")
-      .populate("payment", "status amount transactionId"),
+      .populate("payment", "status amount originalAmount discount couponCode transactionId refund.amount refund.status refund.requestedAt refund.refundedOn"),
     query,
   );
 
@@ -184,8 +199,13 @@ const updateBookingStatus = async (
     }
   }
 
+  const previous = booking.status;
   booking.status = status;
   await booking.save();
+
+  if (previous !== status && (status === BOOKING_STATUS.CANCELLED || status === BOOKING_STATUS.CONFIRMED || status === BOOKING_STATUS.COMPLETED)) {
+    onBookingEvent(String(booking._id), status);
+  }
 
   // keep the unpaid payment record in step with a cancelled booking
   if (status === BOOKING_STATUS.CANCELLED) {
@@ -197,7 +217,7 @@ const updateBookingStatus = async (
 
   return booking.populate([
     { path: "tour", select: "title slug costFrom thumbnail startDate endDate location" },
-    { path: "payment", select: "status amount transactionId" },
+    { path: "payment", select: "status amount originalAmount discount couponCode transactionId refund.amount refund.status refund.requestedAt refund.refundedOn" },
   ]);
 };
 

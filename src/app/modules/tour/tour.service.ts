@@ -8,10 +8,12 @@ import { Division } from "../division/division.model";
 import { tourSearchableFields } from "./tour.constant";
 import { ITour } from "./tour.interface";
 import { Tour, TourType } from "./tour.model";
+import { OperationsService } from "../operations/operations.service";
 
 const POPULATE = [
   { path: "division", select: "name slug thumbnail" },
   { path: "tourType", select: "name" },
+  { path: "guides", select: "name picture" },
 ];
 
 const assertRefsExist = async (division?: unknown, tourType?: unknown) => {
@@ -60,12 +62,28 @@ const getAllTours = async (query: Record<string, string>) => {
   return { data, meta };
 };
 
+/** Seats held by pending + confirmed bookings (same rule as booking creation). */
+const seatsTaken = async (tourId: unknown) => {
+  const [taken] = await Booking.aggregate<{ seats: number }>([
+    { $match: { tour: tourId, status: { $in: [BOOKING_STATUS.PENDING, BOOKING_STATUS.CONFIRMED] } } },
+    { $group: { _id: null, seats: { $sum: "$guestCount" } } },
+  ]);
+  return taken?.seats ?? 0;
+};
+
 const getSingleTour = async (slug: string) => {
   const tour = await Tour.findOne({ slug }).populate(POPULATE);
   if (!tour) {
     throw new AppError(httpStatus.NOT_FOUND, "Tour not found");
   }
-  return tour;
+  const [seatsBooked, logistics] = await Promise.all([seatsTaken(tour._id), OperationsService.tourLogistics(tour._id)]);
+  return {
+    ...tour.toObject(),
+    ...logistics, // stays (partner hotels) + transport (vehicle types)
+    seatsBooked,
+    // null = no group-size limit
+    seatsLeft: tour.maxGuest ? Math.max(0, tour.maxGuest - seatsBooked) : null,
+  };
 };
 
 const updateTour = async (id: string, payload: Partial<ITour> & { deleteImages?: string[] }) => {

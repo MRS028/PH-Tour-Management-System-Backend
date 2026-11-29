@@ -21,11 +21,18 @@ const getTransporter = () => {
   return transporter;
 };
 
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
 interface SendEmailOptions {
   to: string;
   subject: string;
   html: string;
   text: string;
+  attachments?: EmailAttachment[];
 }
 
 /**
@@ -33,17 +40,18 @@ interface SendEmailOptions {
  * In development without SMTP settings, the email is printed to the console instead
  * so the register → verify flow can still be tested.
  */
-export const sendEmail = async ({ to, subject, html, text }: SendEmailOptions) => {
+export const sendEmail = async ({ to, subject, html, text, attachments }: SendEmailOptions) => {
   if (!isSmtpConfigured) {
     if (envVars.NODE_ENV === "development") {
-      console.log(`\n📧 [dev email — SMTP not configured]\nTo: ${to}\nSubject: ${subject}\n${text}\n`);
+      const files = attachments?.length ? `\nAttachments: ${attachments.map((a) => `${a.filename} (${a.content.length} bytes)`).join(", ")}` : "";
+      console.log(`\n📧 [dev email — SMTP not configured]\nTo: ${to}\nSubject: ${subject}${files}\n${text}\n`);
       return;
     }
     throw new AppError(httpStatus.SERVICE_UNAVAILABLE, "Email service is not configured");
   }
 
   try {
-    await getTransporter().sendMail({ from: FROM, to, subject, html, text });
+    await getTransporter().sendMail({ from: FROM, to, subject, html, text, attachments });
   } catch (error) {
     console.error("SMTP send failed:", (error as Error).message);
     throw new AppError(httpStatus.BAD_GATEWAY, "Could not send the email. Please try again shortly.");
