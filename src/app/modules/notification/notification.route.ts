@@ -22,6 +22,26 @@ router.get(
   }),
 );
 
+// GET /notification/preferences → { muted, types }
+router.get(
+  "/preferences",
+  anyone,
+  catchAsync(async (req: Request, res: Response) => {
+    const data = await NotificationService.getPreferences(me(req));
+    sendResponse(res, { statusCode: 200, success: true, message: "Notification preferences", data });
+  }),
+);
+
+// PATCH /notification/preferences { muted: [type] }
+router.patch(
+  "/preferences",
+  anyone,
+  catchAsync(async (req: Request, res: Response) => {
+    const data = await NotificationService.setPreferences(me(req), req.body?.muted);
+    sendResponse(res, { statusCode: 200, success: true, message: "Notification preferences saved", data });
+  }),
+);
+
 // PATCH /notification/read-all
 router.patch(
   "/read-all",

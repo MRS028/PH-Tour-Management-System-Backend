@@ -3,6 +3,7 @@ import httpStatus from "http-status-codes";
 import AppError from "../../errorHelpers/AppError";
 import { Booking } from "../booking/booking.model";
 import { PAYMENT_STATUS } from "./payment.interface";
+import { getSettings } from "../settings/settings.service";
 
 /** Data needed to draw an invoice (also reused for the email attachment). */
 export interface InvoiceData {
@@ -19,6 +20,7 @@ export interface InvoiceData {
   couponCode?: string;
   /** what was charged */
   amount: number;
+  seller: { name: string; tagline?: string; legalName?: string; email: string; phone: string; address: string; vatRegistrationNo?: string; tradeLicenseNo?: string; note?: string };
 }
 
 const COLORS = { primary: "#006A4E", text: "#0F172A", muted: "#64748B", border: "#E2E8F0", soft: "#F1F5F9", success: "#059669" };
@@ -27,15 +29,15 @@ const COLORS = { primary: "#006A4E", text: "#0F172A", muted: "#64748B", border: 
 const money = (n: number) => `BDT ${Math.round(n).toLocaleString("en-IN")}`;
 const day = (d?: Date) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
 
-export const invoiceNumber = (paymentId: string, date: Date) => {
+export const invoiceNumber = (paymentId: string, date: Date, prefix = "INV") => {
   const ym = `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}`;
-  return `INV-${ym}-${paymentId.slice(-6).toUpperCase()}`;
+  return `${prefix}-${ym}-${paymentId.slice(-6).toUpperCase()}`;
 };
 
 /** Draws a one-page A4 invoice and returns it as a PDF buffer. */
 export const renderInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
   new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 50, info: { Title: `Invoice ${data.invoiceNo}`, Author: "TourPro" } });
+    const doc = new PDFDocument({ size: "A4", margin: 50, info: { Title: `Invoice ${data.invoiceNo}`, Author: data.seller.name } });
     const chunks: Buffer[] = [];
     doc.on("data", (c: Buffer) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -47,8 +49,8 @@ export const renderInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
 
     // header band
     doc.rect(0, 0, doc.page.width, 110).fill(COLORS.primary);
-    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(24).text("TourPro", left, 38);
-    doc.font("Helvetica").fontSize(10).text("Tours across Bangladesh · Dhaka", left, 68);
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(24).text(data.seller.name, left, 38, { width: 300 });
+    doc.font("Helvetica").fontSize(10).text(data.seller.tagline ?? data.seller.address, left, 68, { width: 300 });
     doc.font("Helvetica-Bold").fontSize(20).text("INVOICE", left, 38, { width, align: "right" });
     doc.font("Helvetica").fontSize(10).text(data.invoiceNo, left, 66, { width, align: "right" });
 
@@ -69,6 +71,10 @@ export const renderInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
       y + 30,
       { width: 230 },
     );
+
+    // seller registration details, when set in Settings → Invoicing
+    const reg = [data.seller.legalName, data.seller.vatRegistrationNo && `BIN ${data.seller.vatRegistrationNo}`, data.seller.tradeLicenseNo && `Trade licence ${data.seller.tradeLicenseNo}`].filter(Boolean).join("  ·  ");
+    if (reg) doc.fillColor(COLORS.muted).font("Helvetica").fontSize(8).text(reg, left, 116, { width: right - left - 90 });
 
     label("Issue date", 320, y);
     value(day(data.issuedAt), 320, y + 14, 120);
@@ -117,8 +123,7 @@ export const renderInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
     // footer
     doc.font("Helvetica").fontSize(9).fillColor(COLORS.muted);
     doc.text(
-      "Paid securely via SSLCommerz. Please carry this invoice (printed or on your phone) on the day of departure.\n" +
-        "Questions? hello@tourpro.app · +880 1700 000 000",
+      `Paid securely via SSLCommerz. ${data.seller.note ?? ""}\n${data.seller.name} · ${data.seller.address} · ${data.seller.email} · ${data.seller.phone}`,
       left,
       doc.page.height - 110,
       { width, align: "center" },
@@ -146,8 +151,20 @@ export const getInvoiceData = async (bookingId: string, requester?: { id: string
   }
 
   const issuedAt = booking.payment.updatedAt ?? new Date();
+  const { company, billing } = await getSettings();
   return {
-    invoiceNo: invoiceNumber(String(booking.payment._id), issuedAt),
+    seller: {
+      name: company.name,
+      tagline: company.tagline,
+      legalName: company.legalName,
+      email: company.email,
+      phone: company.phone,
+      address: company.address,
+      vatRegistrationNo: billing.vatRegistrationNo,
+      tradeLicenseNo: billing.tradeLicenseNo,
+      note: billing.invoiceNote,
+    },
+    invoiceNo: invoiceNumber(String(booking.payment._id), issuedAt, billing.invoicePrefix),
     issuedAt,
     transactionId: booking.payment.transactionId,
     customer: {

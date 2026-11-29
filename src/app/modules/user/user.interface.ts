@@ -27,6 +27,7 @@ export interface IUser {
     isDeleted?: boolean;
     isActive?: isActive;
     isVerified?: boolean;
+    notificationPrefs?: { muted: string[] };
     role : Role;
     auths: IAuthProvider[];
     bookings?: Types.ObjectId[];

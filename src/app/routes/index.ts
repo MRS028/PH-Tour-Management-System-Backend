@@ -13,6 +13,7 @@ import { InquiryRoutes } from "../modules/inquiry/inquiry.route";
 import { AssistantRoutes } from "../modules/assistant/assistant.route";
 import { HotelRoutes, VehicleRoutes } from "../modules/operations/operations.route";
 import { CouponRoutes } from "../modules/coupon/coupon.route";
+import { SettingsRoutes } from "../modules/settings/settings.route";
 
 export const router = Router();
 
@@ -76,6 +77,10 @@ const moduleRoutes = [
   {
     path: "/coupon",
     route: CouponRoutes,
+  },
+  {
+    path: "/settings",
+    route: SettingsRoutes,
   },
 
 ];

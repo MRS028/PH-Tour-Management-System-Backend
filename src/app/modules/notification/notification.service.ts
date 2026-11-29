@@ -4,7 +4,7 @@ import AppError from "../../errorHelpers/AppError";
 import { emitToUser } from "../../config/socket";
 import { User } from "../user/user.model";
 import { Role } from "../user/user.interface";
-import { Notification, type NotificationType } from "./notification.model";
+import { Notification, NOTIFICATION_TYPES, type NotificationType } from "./notification.model";
 
 export interface NotificationInput {
   type: NotificationType;
@@ -15,7 +15,10 @@ export interface NotificationInput {
 
 /** Saves one notification per recipient and pushes it live over Socket.IO. */
 const notifyUsers = async (userIds: string[], input: NotificationInput) => {
-  const unique = [...new Set(userIds.filter(Boolean))];
+  const wanted = [...new Set(userIds.filter(Boolean))];
+  if (!wanted.length) return;
+  // respect each recipient's notification settings
+  const unique = (await User.find({ _id: { $in: wanted }, "notificationPrefs.muted": { $ne: input.type } }).select("_id")).map((u) => String(u._id));
   if (!unique.length) return;
   const docs = await Notification.insertMany(unique.map((recipient) => ({ ...input, recipient })));
   docs.forEach((doc) => emitToUser(String(doc.recipient), "notification", doc.toObject()));
@@ -56,4 +59,17 @@ const markAllRead = async (userId: string) => {
   return { updated: modifiedCount };
 };
 
-export const NotificationService = { notifyUsers, notifyAdmins, safe, getMyNotifications, markRead, markAllRead };
+const getPreferences = async (userId: string) => {
+  const u = await User.findById(userId).select("notificationPrefs role");
+  return { muted: (u as unknown as { notificationPrefs?: { muted?: string[] } })?.notificationPrefs?.muted ?? [], types: NOTIFICATION_TYPES };
+};
+
+const setPreferences = async (userId: string, muted: unknown) => {
+  if (!Array.isArray(muted) || muted.some((t) => !NOTIFICATION_TYPES.includes(t))) {
+    throw new AppError(httpStatus.BAD_REQUEST, `muted must be a list of: ${NOTIFICATION_TYPES.join(", ")}`);
+  }
+  await User.updateOne({ _id: userId }, { $set: { "notificationPrefs.muted": [...new Set(muted)] } });
+  return getPreferences(userId);
+};
+
+export const NotificationService = { notifyUsers, notifyAdmins, safe, getMyNotifications, markRead, markAllRead, getPreferences, setPreferences };
