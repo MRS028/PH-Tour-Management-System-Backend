@@ -29,6 +29,7 @@ export const updateTourZodSchema = z.object({
     startDate: z.string().optional(),
     endDate: z.string().optional(),
     tourType: z.string().optional(),
+    division: z.string().optional(),
     included: z.array(z.string()).optional(),
     excluded: z.array(z.string()).optional(),
     amenities: z.array(z.string()).optional(),
