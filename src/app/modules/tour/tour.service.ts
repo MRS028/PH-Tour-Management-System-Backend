@@ -12,6 +12,7 @@ import { Tour, TourType } from "./tour.model";
 const POPULATE = [
   { path: "division", select: "name slug thumbnail" },
   { path: "tourType", select: "name" },
+  { path: "guides", select: "name picture" },
 ];
 
 const assertRefsExist = async (division?: unknown, tourType?: unknown) => {
