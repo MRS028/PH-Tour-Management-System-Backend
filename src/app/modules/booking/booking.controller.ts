@@ -10,7 +10,7 @@ const createBooking = catchAsync(async (req: Request, res: Response) => {
     sendResponse(res, {
         statusCode: 201,
         success: true,
-        message: "Booking created successfully",
+        message: booking.paymentUrl ? "Booking created successfully" : "Booking saved. The payment gateway is unavailable right now — pay from My bookings when it is back.",
         data: booking,
     });
 });

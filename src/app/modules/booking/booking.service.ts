@@ -93,27 +93,36 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
     booking.payment = payment._id;
     await booking.save({ session });
 
-    const sslPayment = await SSLService.sslPaymentInit({
-      address: user.address,
-      email: user.email,
-      name: user.name,
-      phone: user.phone,
-      amount,
-      transactionId,
-      currency: "BDT",
-    });
-
     await session.commitTransaction();
     session.endSession();
+
+    // The booking is saved before talking to the gateway: if SSLCommerz is down, the traveler keeps
+    // their seats and pays later from My bookings ("Pay now" retries with a fresh transaction id).
+    let paymentUrl: string | null = null;
+    let paymentError: string | undefined;
+    try {
+      const sslPayment = await SSLService.sslPaymentInit({
+        address: user.address,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        amount,
+        transactionId,
+        currency: "BDT",
+      });
+      paymentUrl = sslPayment.GatewayPageURL as string;
+    } catch (error) {
+      paymentError = (error as Error).message;
+    }
 
     const populated = await Booking.findById(booking._id)
       .populate("tour", "title slug costFrom thumbnail startDate")
       .populate("payment", "status amount originalAmount discount couponCode transactionId refund.amount refund.status refund.requestedAt refund.refundedOn");
 
     onBookingEvent(String(booking._id), "created");
-    return { booking: populated, paymentUrl: sslPayment.GatewayPageURL as string };
+    return { booking: populated, paymentUrl, ...(paymentError && { paymentError }) };
   } catch (error: any) {
-    await session.abortTransaction();
+    if (session.inTransaction()) await session.abortTransaction();
     session.endSession();
     throw error;
   }

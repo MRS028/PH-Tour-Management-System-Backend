@@ -67,8 +67,8 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
     throw new AppError(
       httpStatus.BAD_GATEWAY,
       status && status >= 500
-        ? "The payment gateway (SSLCommerz) is having problems right now. Nothing was booked or charged — please try again in a few minutes."
-        : "Couldn't connect to the payment gateway (SSLCommerz). Nothing was booked or charged — please check your connection and try again.",
+        ? "The payment gateway (SSLCommerz) is having problems right now. Nothing was charged — please try again in a few minutes."
+        : "Couldn't connect to the payment gateway (SSLCommerz). Nothing was charged — please check your connection and try again.",
       { code: "PAYMENT_GATEWAY_DOWN" },
     );
   }
