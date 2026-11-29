@@ -6,14 +6,16 @@ import passport from "passport";
 import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { requestPasswordReset, resetPasswordWithToken } from "./passwordReset";
+import { emailLimiter, loginLimiter, verifyLimiter } from "../../middlewares/rateLimiter";
 
 const router = Router();
 
-router.post("/login", AuthControllers.credentialsLogin);
+router.post("/login", loginLimiter, AuthControllers.credentialsLogin);
 router.post("/refresh-token", AuthControllers.getNewAccessToken);
 router.post("/logout", AuthControllers.logout);
 router.post(
   "/reset-password",
+  verifyLimiter,
   checkAuth(...Object.values(Role)),
   AuthControllers.resetPassword
 );
@@ -21,6 +23,7 @@ router.post(
 // forgot password: always 200 so the response never reveals whether an account exists
 router.post(
   "/forgot-password",
+  emailLimiter,
   catchAsync(async (req: Request, res: Response) => {
     const email = String(req.body?.email ?? "");
     if (/^\S+@\S+\.\S+$/.test(email)) await requestPasswordReset(email);
@@ -31,6 +34,7 @@ router.post(
 // set a new password with the emailed token
 router.post(
   "/set-new-password",
+  verifyLimiter,
   catchAsync(async (req: Request, res: Response) => {
     const { userId, token, newPassword } = req.body ?? {};
     const data = await resetPasswordWithToken(String(userId ?? ""), String(token ?? ""), String(newPassword ?? ""));
