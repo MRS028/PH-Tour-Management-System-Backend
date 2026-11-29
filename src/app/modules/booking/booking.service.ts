@@ -95,7 +95,7 @@ const createBooking = async (payload: Partial<IBooking>, userId: string) => {
 
     const populated = await Booking.findById(booking._id)
       .populate("tour", "title slug costFrom thumbnail startDate")
-      .populate("payment", "status amount transactionId");
+      .populate("payment", "status amount transactionId refund.amount refund.status refund.requestedAt refund.refundedOn");
 
     onBookingEvent(String(booking._id), "created");
     return { booking: populated, paymentUrl: sslPayment.GatewayPageURL as string };
@@ -110,7 +110,7 @@ const getUserBookings = async (userId: string) => {
   return await Booking.find({ user: userId })
     .sort("-createdAt")
     .populate("tour", "title slug costFrom thumbnail startDate endDate location")
-    .populate("payment", "status amount transactionId");
+    .populate("payment", "status amount transactionId refund.amount refund.status refund.requestedAt refund.refundedOn");
 };
 
 const getBookingById = async (bookingId: string, decodedToken: JwtPayload) => {
@@ -138,7 +138,7 @@ const getAllBookings = async (query: Record<string, string>) => {
     Booking.find()
       .populate("user", "name email phone")
       .populate("tour", "title slug costFrom thumbnail startDate")
-      .populate("payment", "status amount transactionId"),
+      .populate("payment", "status amount transactionId refund.amount refund.status refund.requestedAt refund.refundedOn"),
     query,
   );
 
@@ -204,7 +204,7 @@ const updateBookingStatus = async (
 
   return booking.populate([
     { path: "tour", select: "title slug costFrom thumbnail startDate endDate location" },
-    { path: "payment", select: "status amount transactionId" },
+    { path: "payment", select: "status amount transactionId refund.amount refund.status refund.requestedAt refund.refundedOn" },
   ]);
 };
 
