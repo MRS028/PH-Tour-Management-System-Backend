@@ -92,6 +92,14 @@ const updateUser = async (
 
 };
 
+const getMe = async (userId: string) => {
+  const user = await User.findById(userId).select("-password");
+  if (!user) {
+    throw new AppError(httpStatus.NOT_FOUND, "User not found");
+  }
+  return user;
+};
+
 const getAllUsers = async () => {
   const users = await User.find({});
   const totalUsers = await User.countDocuments();
@@ -100,6 +108,7 @@ const getAllUsers = async () => {
 
 export const UserServices = {
   createUser,
+  getMe,
   getAllUsers,
   updateUser
 };

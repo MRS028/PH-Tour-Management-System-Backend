@@ -16,6 +16,9 @@ router.post(
   UserControllers.createUser
 );
 
+// current logged-in user (works with the login cookie)
+router.get("/me", checkAuth(...Object.values(Role)), UserControllers.getMe);
+
 router.get(
   "/all-users",
   checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
