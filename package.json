@@ -30,6 +30,7 @@
     "@types/passport-google-oauth20": "^2.0.16",
     "@types/passport-jwt": "^4.0.1",
     "@types/passport-local": "^1.0.38",
+    "@types/pdfkit": "^0.17.7",
     "eslint": "^9.33.0",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.2",
@@ -55,6 +56,7 @@
     "passport-google-oauth20": "^2.0.0",
     "passport-jwt": "^4.0.1",
     "passport-local": "^1.0.0",
+    "pdfkit": "^0.21.0",
     "zod": "^4.0.17"
   }
 }

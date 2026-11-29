@@ -4,6 +4,7 @@ import { envVars } from "../../config/env";
 import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { PaymentService } from "./payment.service";
+import { getInvoiceData, renderInvoicePdf } from "./invoice.service";
 
 const initPayment = catchAsync(async (req: Request, res: Response) => {
   const result = await PaymentService.initPayment(req.params.bookingId, req.user as JwtPayload);
@@ -55,7 +56,19 @@ const cancelPayment = catchAsync(async (req: Request, res: Response) => {
   redirectTo(res, envVars.SSL.SSL_COMMERZ_CANCEL_FRONTEND_URL, { transactionId, amount, status: "cancel", message: result.message });
 });
 
+/** GET /payment/invoice/:bookingId → PDF (owner or admin, paid bookings only) */
+const downloadInvoice = catchAsync(async (req: Request, res: Response) => {
+  const user = req.user as JwtPayload;
+  const data = await getInvoiceData(req.params.bookingId, { id: user.id, role: user.role });
+  const pdf = await renderInvoicePdf(data);
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `${req.query.inline ? "inline" : "attachment"}; filename="${data.invoiceNo}.pdf"`);
+  res.setHeader("Content-Length", pdf.length);
+  res.end(pdf);
+});
+
 export const PaymentController = {
+  downloadInvoice,
   initPayment,
   successPayment,
   failPayment,

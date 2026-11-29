@@ -12,6 +12,12 @@ router.post(
   checkAuth(...Object.values(Role)),
   PaymentController.initPayment,
 );
+// invoice PDF for a paid booking (owner or admin)
+router.get(
+  "/invoice/:bookingId",
+  checkAuth(...Object.values(Role)),
+  PaymentController.downloadInvoice,
+);
 // these three are called by SSLCommerz, so they stay public
 router.post("/success", PaymentController.successPayment);
 router.post("/fail", PaymentController.failPayment);
