@@ -8,6 +8,7 @@ import { Role } from "../user/user.interface";
 import { IUser } from "../user/user.interface";
 import { PAYMENT_STATUS } from "./payment.interface";
 import { Payment } from "./payment.model";
+import { onBookingEvent } from "../booking/booking.events";
 
 const newTransactionId = () => `TRXN${Date.now()}${Math.floor(Math.random() * 1000)}`;
 
@@ -94,17 +95,20 @@ const successPayment = async (transactionId: string, valId?: string) => {
     return { success: false, message: "We could not verify this payment with SSLCommerz" };
   }
 
-  await settle(transactionId, PAYMENT_STATUS.PAID, BOOKING_STATUS.CONFIRMED, data);
+  const paid = await settle(transactionId, PAYMENT_STATUS.PAID, BOOKING_STATUS.CONFIRMED, data);
+  if (paid) onBookingEvent(String(paid.booking), "paid");
   return { success: true, message: "Payment completed successfully", bookingId: String(payment.booking) };
 };
 
 const failPayment = async (transactionId: string) => {
-  await settle(transactionId, PAYMENT_STATUS.FAILED, BOOKING_STATUS.FAILED);
+  const payment = await settle(transactionId, PAYMENT_STATUS.FAILED, BOOKING_STATUS.FAILED);
+  if (payment) onBookingEvent(String(payment.booking), "payment_failed");
   return { success: false, message: "Payment failed" };
 };
 
 const cancelPayment = async (transactionId: string) => {
-  await settle(transactionId, PAYMENT_STATUS.CANCELLED, BOOKING_STATUS.FAILED);
+  const payment = await settle(transactionId, PAYMENT_STATUS.CANCELLED, BOOKING_STATUS.FAILED);
+  if (payment) onBookingEvent(String(payment.booking), "payment_cancelled");
   return { success: false, message: "Payment cancelled" };
 };
 

@@ -11,6 +11,7 @@ import { SSLService } from "../sslcommerz/sslcommerz.service";
 import { JwtPayload } from "jsonwebtoken";
 import { Role } from "../user/user.interface";
 import { QueryBuilder } from "../../utils/QueryBuilder";
+import { onBookingEvent } from "./booking.events";
 
 const getTransactionId = () => {
   return `TRXN${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -96,6 +97,7 @@ const createBooking = async (payload: Partial<IBooking>, userId: string) => {
       .populate("tour", "title slug costFrom thumbnail startDate")
       .populate("payment", "status amount transactionId");
 
+    onBookingEvent(String(booking._id), "created");
     return { booking: populated, paymentUrl: sslPayment.GatewayPageURL as string };
   } catch (error: any) {
     await session.abortTransaction();
@@ -184,8 +186,13 @@ const updateBookingStatus = async (
     }
   }
 
+  const previous = booking.status;
   booking.status = status;
   await booking.save();
+
+  if (previous !== status && (status === BOOKING_STATUS.CANCELLED || status === BOOKING_STATUS.CONFIRMED || status === BOOKING_STATUS.COMPLETED)) {
+    onBookingEvent(String(booking._id), status);
+  }
 
   // keep the unpaid payment record in step with a cancelled booking
   if (status === BOOKING_STATUS.CANCELLED) {
