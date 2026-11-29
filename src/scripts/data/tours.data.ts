@@ -19,7 +19,7 @@ export const PHOTOS = {
   travel: "1488646953014-85cb44e25828",
   resort: "1520250497591-112f2f40a3f4",
   heritage: "1524492412937-b28074a5d7da",
-  river: "1528181304800-259b08848526",
+  river: "1476514525535-07fb3b4ae5f1", // boat on calm water
 };
 
 export const seedDivisions = [
