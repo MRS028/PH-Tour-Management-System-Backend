@@ -8,6 +8,7 @@ import { verifyToken } from "../../utils/jwt";
 import { envVars } from "../../config/env";
 import { JwtPayload } from "jsonwebtoken";
 import { OtpService } from "../otp/otp.service";
+import { NotificationService } from "../notification/notification.service";
 
 // const createUser = async (req: Request, res: Response, next: NextFunction) => {
 //   try {
@@ -50,6 +51,11 @@ const createUser = catchAsync(
     } catch {
       emailSent = false;
     }
+
+    NotificationService.safe(
+      NotificationService.notifyAdmins({ type: "user_registered", title: "New traveler signed up", message: `${user.name} (${user.email}) created an account`, link: `/admin/customers/${user._id}` }),
+      "user_registered",
+    );
 
     const { password, ...safeUser } = user.toObject();
     sendResponse(res, {

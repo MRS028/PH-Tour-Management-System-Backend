@@ -1,4 +1,6 @@
 import { queueBookingEmail, type BookingEmailEvent } from "./booking.emails";
+import { sendBookingNotifications } from "./booking.notifications";
+import { NotificationService } from "../notification/notification.service";
 
 export type BookingEvent = BookingEmailEvent;
 
@@ -8,4 +10,5 @@ export type BookingEvent = BookingEmailEvent;
  */
 export const onBookingEvent = (bookingId: string, event: BookingEvent) => {
   queueBookingEmail(bookingId, event);
+  NotificationService.safe(sendBookingNotifications(bookingId, event), event);
 };

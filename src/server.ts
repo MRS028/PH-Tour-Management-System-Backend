@@ -1,5 +1,6 @@
 /* eslint-disable no-console */
-import { Server } from "http";
+import { createServer, Server } from "http";
+import { initSocket } from "./app/config/socket";
 import mongoose from "mongoose";
 import app from "./app";
 import { envVars } from "./app/config/env";
@@ -14,7 +15,10 @@ const startServer = async () => {
     await mongoose.connect(envVars.DB_URL);
 
     console.log("Connected to mongoDB ✅");
-    server = app.listen(envVars.PORT, () => {
+    // one HTTP server shared by Express and Socket.IO
+    server = createServer(app);
+    initSocket(server);
+    server.listen(envVars.PORT, () => {
       console.log(`Server is running at port ${envVars.PORT}`);
     });
   } catch (error) {
