@@ -121,6 +121,14 @@ const getTourReviews = async (tourId: string, page = 1, limit = 10) => {
   return { data, summary, meta: { page, limit, total, totalPage: Math.ceil(total / limit) } };
 };
 
+/** Public: recent well-rated reviews with real text, for the home page. */
+const getLatestReviews = async (limit = 3) =>
+  Review.find({ status: REVIEW_STATUS.PUBLISHED, rating: { $gte: 4 }, $expr: { $gte: [{ $strLenCP: "$comment" }, 30] } })
+    .sort("-createdAt")
+    .limit(Math.min(6, Math.max(1, limit)))
+    .populate([{ path: "user", select: "name picture" }, { path: "tour", select: "title slug" }])
+    .select("rating comment createdAt user tour");
+
 /** The signed-in traveler's reviews (used to mark bookings as reviewed). */
 const getMyReviews = async (userId: string) =>
   Review.find({ user: userId }).sort("-createdAt").populate({ path: "tour", select: "title slug thumbnail" });
@@ -198,6 +206,7 @@ export const ReviewService = {
   deleteReview,
   getTourReviews,
   getMyReviews,
+  getLatestReviews,
   getAllReviews,
   moderateReview,
 };

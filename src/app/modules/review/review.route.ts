@@ -26,6 +26,15 @@ router.get(
   }),
 );
 
+// GET /review/latest?limit=3 → public, recent 4–5★ reviews for the home page
+router.get(
+  "/latest",
+  catchAsync(async (req: Request, res: Response) => {
+    const data = await ReviewService.getLatestReviews(Number(req.query.limit) || 3);
+    sendResponse(res, { statusCode: 200, success: true, message: "Latest reviews", data });
+  }),
+);
+
 // GET /review/me → my reviews
 router.get(
   "/me",
