@@ -60,7 +60,7 @@ const getMyGuideTours = async (guideId: string) => {
     tour: { $in: tours.map((t) => t._id) },
     status: { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.COMPLETED] },
   })
-    .select("tour user guestCount status")
+    .select("tour user guestCount status coTravelers")
     .populate("user", "name email phone")
     .lean();
 
@@ -69,7 +69,7 @@ const getMyGuideTours = async (guideId: string) => {
     return {
       ...t,
       travelers: roster.reduce((n, b) => n + b.guestCount, 0),
-      roster: roster.map((b) => ({ bookingId: b._id, status: b.status, guestCount: b.guestCount, user: b.user })),
+      roster: roster.map((b) => ({ bookingId: b._id, status: b.status, guestCount: b.guestCount, user: b.user, coTravelers: b.coTravelers ?? [] })),
     };
   });
 };

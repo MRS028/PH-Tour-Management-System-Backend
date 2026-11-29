@@ -14,6 +14,8 @@ import { AssistantRoutes } from "../modules/assistant/assistant.route";
 import { HotelRoutes, VehicleRoutes } from "../modules/operations/operations.route";
 import { CouponRoutes } from "../modules/coupon/coupon.route";
 import { SettingsRoutes } from "../modules/settings/settings.route";
+import { AuditRoutes } from "../modules/audit/audit";
+import { IdentityRoutes } from "../modules/identity/identity";
 
 export const router = Router();
 
@@ -81,6 +83,14 @@ const moduleRoutes = [
   {
     path: "/settings",
     route: SettingsRoutes,
+  },
+  {
+    path: "/audit",
+    route: AuditRoutes,
+  },
+  {
+    path: "/identity",
+    route: IdentityRoutes,
   },
 
 ];

@@ -13,6 +13,7 @@ import { Role } from "../user/user.interface";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { onBookingEvent } from "./booking.events";
 import { priceBooking } from "../coupon/coupon.service";
+import { getSettings } from "../settings/settings.service";
 
 const getTransactionId = () => {
   return `TRXN${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -33,7 +34,19 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
     );
   }
 
-  const tour = await Tour.findById(payload.tour).select("title costFrom maxGuest startDate");
+  // ID check, when the agency has made it compulsory (Settings → ID verification)
+  const { verification } = await getSettings();
+  if (verification.mode === "required" && user.identity?.status !== "approved") {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      user.identity?.status === "pending"
+        ? "Your ID is still being checked. You can book as soon as it's approved — usually within a few hours."
+        : "Please verify your ID (NID and a selfie) from your account before booking.",
+      { code: "IDENTITY_REQUIRED" },
+    );
+  }
+
+  const tour = await Tour.findById(payload.tour).select("title costFrom maxGuest startDate minAge");
   if (!tour) {
     throw new AppError(httpStatus.NOT_FOUND, "Tour not found");
   }
@@ -61,6 +74,16 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
     }
   }
 
+  // everyone besides the person booking must be named (the guide's list and the hotels need it)
+  const coTravelers = (payload.coTravelers ?? []).map((c) => ({ ...c, phone: c.phone || undefined, idNumber: c.idNumber || undefined }));
+  if (coTravelers.length !== guestCount - 1) {
+    throw new AppError(httpStatus.BAD_REQUEST, `Please add the details of ${guestCount - 1} co-traveler${guestCount - 1 === 1 ? "" : "s"}`, { code: "CO_TRAVELERS_REQUIRED" });
+  }
+  if (tour.minAge) {
+    const young = coTravelers.find((c) => c.age < Number(tour.minAge));
+    if (young) throw new AppError(httpStatus.BAD_REQUEST, `This tour is for ages ${tour.minAge}+ (${young.name} is ${young.age})`, { code: "MIN_AGE" });
+  }
+
   // price is always worked out here, never taken from the browser
   const priced = await priceBooking({ tourId: String(tour._id), guestCount, userId, code: payload.couponCode });
   const amount = priced.total;
@@ -71,7 +94,7 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
 
   try {
     const [booking] = await Booking.create(
-      [{ user: userId, tour: tour._id, guestCount, status: BOOKING_STATUS.PENDING, ...(priced.coupon && { coupon: priced.coupon._id }) }],
+      [{ user: userId, tour: tour._id, guestCount, coTravelers, status: BOOKING_STATUS.PENDING, ...(priced.coupon && { coupon: priced.coupon._id }) }],
       { session },
     );
 
@@ -93,27 +116,36 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
     booking.payment = payment._id;
     await booking.save({ session });
 
-    const sslPayment = await SSLService.sslPaymentInit({
-      address: user.address,
-      email: user.email,
-      name: user.name,
-      phone: user.phone,
-      amount,
-      transactionId,
-      currency: "BDT",
-    });
-
     await session.commitTransaction();
     session.endSession();
+
+    // The booking is saved before talking to the gateway: if SSLCommerz is down, the traveler keeps
+    // their seats and pays later from My bookings ("Pay now" retries with a fresh transaction id).
+    let paymentUrl: string | null = null;
+    let paymentError: string | undefined;
+    try {
+      const sslPayment = await SSLService.sslPaymentInit({
+        address: user.address,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        amount,
+        transactionId,
+        currency: "BDT",
+      });
+      paymentUrl = sslPayment.GatewayPageURL as string;
+    } catch (error) {
+      paymentError = (error as Error).message;
+    }
 
     const populated = await Booking.findById(booking._id)
       .populate("tour", "title slug costFrom thumbnail startDate")
       .populate("payment", "status amount originalAmount discount couponCode transactionId refund.amount refund.status refund.requestedAt refund.refundedOn");
 
     onBookingEvent(String(booking._id), "created");
-    return { booking: populated, paymentUrl: sslPayment.GatewayPageURL as string };
+    return { booking: populated, paymentUrl, ...(paymentError && { paymentError }) };
   } catch (error: any) {
-    await session.abortTransaction();
+    if (session.inTransaction()) await session.abortTransaction();
     session.endSession();
     throw error;
   }

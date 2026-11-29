@@ -4,7 +4,7 @@ import AppError from "../../errorHelpers/AppError";
 import { isSmtpConfigured } from "../../utils/sendEmail";
 import { Payment } from "../payment/payment.model";
 import { PAYMENT_STATUS } from "../payment/payment.interface";
-import { BillingSettings, CompanySettings, DEFAULT_SETTINGS, Settings } from "./settings.model";
+import { BillingSettings, CompanySettings, DEFAULT_SETTINGS, Settings, VerificationMode } from "./settings.model";
 
 let cache: { value: typeof DEFAULT_SETTINGS; at: number } | null = null;
 
@@ -15,6 +15,7 @@ export const getSettings = async () => {
   const value = {
     company: { ...DEFAULT_SETTINGS.company, ...clean(doc?.company) },
     billing: { ...DEFAULT_SETTINGS.billing, ...clean(doc?.billing) },
+    verification: { ...DEFAULT_SETTINGS.verification, ...clean(doc?.verification) },
   };
   cache = { value, at: Date.now() };
   return value;
@@ -63,6 +64,14 @@ const updateBilling = async (b: Record<string, unknown>) => {
   return (await getSettings()).billing;
 };
 
+const updateVerification = async (b: Record<string, unknown>) => {
+  const mode = b.mode as VerificationMode;
+  if (!["off", "optional", "required"].includes(mode)) throw new AppError(httpStatus.BAD_REQUEST, "Mode must be off, optional or required");
+  await Settings.updateOne({ key: "main" }, { $set: { verification: { mode } } }, { upsert: true });
+  cache = null;
+  return (await getSettings()).verification;
+};
+
 /** Admin view: saved settings plus read-only status of the payment gateway and other services. */
 const adminView = async () => {
   const settings = await getSettings();
@@ -94,8 +103,8 @@ const adminView = async () => {
 
 /** Public subset for the footer and contact page. */
 const publicView = async () => {
-  const { company } = await getSettings();
-  return { name: company.name, tagline: company.tagline, email: company.email, phone: company.phone, address: company.address, website: company.website, supportHours: company.supportHours };
+  const { company, verification } = await getSettings();
+  return { verificationMode: verification.mode, name: company.name, tagline: company.tagline, email: company.email, phone: company.phone, address: company.address, website: company.website, supportHours: company.supportHours };
 };
 
-export const SettingsService = { adminView, publicView, updateCompany, updateBilling };
+export const SettingsService = { adminView, publicView, updateCompany, updateBilling, updateVerification };

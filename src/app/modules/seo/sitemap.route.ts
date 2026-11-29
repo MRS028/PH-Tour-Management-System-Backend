@@ -20,6 +20,8 @@ SitemapRoutes.get(
       { loc: "/destinations", priority: "0.7", changefreq: "weekly" },
       { loc: "/about", priority: "0.4", changefreq: "monthly" },
       { loc: "/contact", priority: "0.4", changefreq: "monthly" },
+      { loc: "/terms", priority: "0.2", changefreq: "yearly" },
+      { loc: "/privacy", priority: "0.2", changefreq: "yearly" },
       ...tours.map((t) => ({ loc: `/tours/${t.slug}`, lastmod: t.updatedAt, priority: "0.8", changefreq: "weekly" })),
     ];
 

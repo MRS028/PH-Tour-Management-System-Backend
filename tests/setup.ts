@@ -13,7 +13,6 @@ const placeholders: Record<string, string> = {
   SUPER_ADMIN_PASSWORD: "Admin@1234",
   JWT_REFRESH_SECRET: "test-refresh-secret",
   JWT_REFRESH_EXPIRES_IN: "7d",
-  EXPRESS_SESSION_SECRET: "test-session",
   FRONTEND_URL: "http://localhost:3000",
   GOOGLE_CLIENT_ID: "test",
   GOOGLE_CLIENT_SECRET: "test",

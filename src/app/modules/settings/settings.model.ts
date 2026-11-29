@@ -21,10 +21,17 @@ export interface BillingSettings {
   invoiceNote?: string;
 }
 
+/** off: no ID check · optional: travelers may verify (shown as a badge) · required: needed before any booking */
+export type VerificationMode = "off" | "optional" | "required";
+export interface VerificationSettings {
+  mode: VerificationMode;
+}
+
 interface ISettings {
   key: "main";
   company: CompanySettings;
   billing: BillingSettings;
+  verification: VerificationSettings;
 }
 
 export const DEFAULT_SETTINGS: Omit<ISettings, "key"> = {
@@ -40,6 +47,7 @@ export const DEFAULT_SETTINGS: Omit<ISettings, "key"> = {
     invoicePrefix: "INV",
     invoiceNote: "Please carry this invoice (printed or on your phone) on the day of departure.",
   },
+  verification: { mode: "optional" },
 };
 
 const settingsSchema = new Schema<ISettings>(
@@ -60,6 +68,9 @@ const settingsSchema = new Schema<ISettings>(
       vatRegistrationNo: String,
       tradeLicenseNo: String,
       invoiceNote: String,
+    },
+    verification: {
+      mode: { type: String, enum: ["off", "optional", "required"] },
     },
   },
   { timestamps: true, versionKey: false },

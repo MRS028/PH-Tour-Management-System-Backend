@@ -3,6 +3,7 @@ import { AuthControllers } from "./auth.controller";
 import { checkAuth } from "../../middlewares/checkAuth";
 import { Role } from "../user/user.interface";
 import passport from "passport";
+import { envVars } from "../../config/env";
 import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { requestPasswordReset, resetPasswordWithToken } from "./passwordReset";
@@ -54,7 +55,8 @@ router.get(
 );
 router.get(
   "/google/callback",
-  passport.authenticate("google", { failureRedirect: "/login" }),
+  // no server session: the callback sets our own JWT cookies; failures go back to the website's login page
+  passport.authenticate("google", { session: false, failureRedirect: `${envVars.FRONTEND_URL}/login?error=google` }),
   AuthControllers.googleCallback
 );
 

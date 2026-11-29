@@ -31,6 +31,17 @@ const userSchema = new Schema<IUser>(
     isVerified: { type: Boolean, default: false },
     // notification types this user has switched off (in-app + live)
     notificationPrefs: { muted: { type: [String], default: [] } },
+    identity: {
+      status: { type: String, enum: ["none", "pending", "approved", "rejected"], default: "none" },
+      nidNumber: { type: String, select: false },
+      nidFront: { type: { _id: false, publicId: String, format: String }, select: false },
+      nidBack: { type: { _id: false, publicId: String, format: String }, select: false },
+      selfie: { type: { _id: false, publicId: String, format: String }, select: false },
+      submittedAt: Date,
+      reviewedAt: Date,
+      reviewedBy: { type: Schema.Types.ObjectId, ref: "User" },
+      rejectionReason: String,
+    },
     auths: [authproviderSchema],
     // bookings: [{ type: Schema.Types.ObjectId, ref: "Booking" }],
     // guides: [{ type: Schema.Types.ObjectId, ref: "Guide" }],

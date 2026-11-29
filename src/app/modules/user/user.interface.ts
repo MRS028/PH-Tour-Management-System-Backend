@@ -16,6 +16,27 @@ export enum isActive {
     INACTIVE = "INACTIVE",
     BLOCKED = "BLOCKED"
 }
+export type IdentityStatus = "none" | "pending" | "approved" | "rejected";
+
+/** A private image on Cloudinary (type "authenticated": never publicly reachable). */
+export interface IPrivateImage {
+  publicId: string;
+  format: string;
+}
+
+/** NID + selfie check. The images and NID number are never returned with the user (select: false). */
+export interface IIdentity {
+  status: IdentityStatus;
+  nidNumber?: string;
+  nidFront?: IPrivateImage;
+  nidBack?: IPrivateImage;
+  selfie?: IPrivateImage;
+  submittedAt?: Date;
+  reviewedAt?: Date;
+  reviewedBy?: Types.ObjectId;
+  rejectionReason?: string;
+}
+
 export interface IUser {
     _id?: Types.ObjectId;
     name: string;
@@ -28,6 +49,7 @@ export interface IUser {
     isActive?: isActive;
     isVerified?: boolean;
     notificationPrefs?: { muted: string[] };
+    identity?: IIdentity;
     role : Role;
     auths: IAuthProvider[];
     bookings?: Types.ObjectId[];

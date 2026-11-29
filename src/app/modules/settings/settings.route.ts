@@ -25,4 +25,11 @@ router.patch(
   catchAsync(async (req: Request, res: Response) => ok(res, "Invoice settings saved", await SettingsService.updateBilling(req.body ?? {}))),
 );
 
+// PATCH /settings/verification { mode: off | optional | required } — admins only
+router.patch(
+  "/verification",
+  admins,
+  catchAsync(async (req: Request, res: Response) => ok(res, "ID verification setting saved", await SettingsService.updateVerification(req.body ?? {}))),
+);
+
 export const SettingsRoutes = router;

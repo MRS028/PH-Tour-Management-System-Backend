@@ -3,8 +3,14 @@ import { envVars } from "../../config/env";
 import AppError from "../../errorHelpers/AppError";
 import { ISslCommerz } from "./sslcommerz.interface";
 import axios from "axios";
+import { isTestValId, testCheckoutMode, testCheckoutUrl, validateTestPayment } from "./test-checkout";
+
+/** What the rest of the app gets back from a test checkout (same shape as SSLCommerz's answer). */
+const testSession = (transactionId: string) => ({ status: "SUCCESS", GatewayPageURL: testCheckoutUrl(transactionId), testCheckout: true });
 
 const sslPaymentInit = async (payload: ISslCommerz) => {
+  const testMode = testCheckoutMode();
+  if (testMode === "always") return testSession(payload.transactionId);
   try {
     const data = {
       store_id: envVars.SSL.SSL_COMMERZ_STORE_ID,
@@ -64,11 +70,16 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
     const code = (error as { code?: string }).code;
     // eslint-disable-next-line no-console
     console.error(`SSLCommerz init failed: ${status ? `HTTP ${status}` : code ?? "network error"} from ${envVars.SSL.SSL_COMMERZ_PAYMNET_API}`);
+    if (testMode === "fallback") {
+      // eslint-disable-next-line no-console
+      console.warn(`Using the local test checkout for ${payload.transactionId} (PAYMENT_TEST_CHECKOUT=fallback)`);
+      return testSession(payload.transactionId);
+    }
     throw new AppError(
       httpStatus.BAD_GATEWAY,
       status && status >= 500
-        ? "The payment gateway (SSLCommerz) is having problems right now. Nothing was booked or charged — please try again in a few minutes."
-        : "Couldn't connect to the payment gateway (SSLCommerz). Nothing was booked or charged — please check your connection and try again.",
+        ? "The payment gateway (SSLCommerz) is having problems right now. Nothing was charged — please try again in a few minutes."
+        : "Couldn't connect to the payment gateway (SSLCommerz). Nothing was charged — please check your connection and try again.",
       { code: "PAYMENT_GATEWAY_DOWN" },
     );
   }
@@ -79,6 +90,7 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
  * Never trust the callback alone — anyone could call /payment/success with a made-up transactionId.
  */
 const validatePayment = async (valId: string, transactionId: string, amount: number) => {
+  if (isTestValId(valId)) return validateTestPayment(valId, transactionId, amount);
   try {
     const { data } = await axios.get<{ status?: string; tran_id?: string; amount?: string }>(envVars.SSL.SSL_COMMERZ_VALIDATION_API, {
       params: {

@@ -12,6 +12,8 @@ const isAdmin = (role?: string) => role === Role.ADMIN || role === Role.SUPER_AD
 
 /** Fields a traveler/guide may change on their own profile. */
 const SELF_EDITABLE: (keyof IUser)[] = ["name", "phone", "address", "picture"];
+/** Fields an admin may change on someone else's account (no password, sign-in providers or internal fields). */
+const ADMIN_EDITABLE: (keyof IUser)[] = ["name", "phone", "address", "picture", "email", "role", "isActive", "isVerified", "isDeleted"];
 
 const createUser = async (payload: Partial<IUser>) => {
   const { password, ...rest } = payload;
@@ -56,12 +58,16 @@ const updateUser = async (userId: string, payload: Partial<IUser>, decodedToken:
     // travelers and guides: profile fields only (role, status, email, password are off limits)
     update = Object.fromEntries(Object.entries(payload).filter(([key]) => SELF_EDITABLE.includes(key as keyof IUser)));
   } else {
-    // only a super admin can touch a super admin, or hand out the super admin role
-    if (target.role === Role.SUPER_ADMIN && decodedToken.role !== Role.SUPER_ADMIN) {
-      throw new AppError(httpStatus.FORBIDDEN, "Only a super admin can change a super admin account");
+    // admins may only change these fields; passwords go through the reset-link flow, never set by someone else
+    update = Object.fromEntries(Object.entries(payload).filter(([key]) => ADMIN_EDITABLE.includes(key as keyof IUser)));
+    payload = update;
+    const isSuper = decodedToken.role === Role.SUPER_ADMIN;
+    // only a super admin manages admin accounts and hands out admin roles
+    if ((target.role === Role.SUPER_ADMIN || target.role === Role.ADMIN) && !isSuper && !isSelf) {
+      throw new AppError(httpStatus.FORBIDDEN, "Only the super admin can change another admin's account");
     }
-    if (payload.role === Role.SUPER_ADMIN && decodedToken.role !== Role.SUPER_ADMIN) {
-      throw new AppError(httpStatus.FORBIDDEN, "Only a super admin can grant the super admin role");
+    if ((payload.role === Role.SUPER_ADMIN || payload.role === Role.ADMIN) && !isSuper) {
+      throw new AppError(httpStatus.FORBIDDEN, "Only the super admin can give someone an admin role");
     }
     if (isSelf && (payload.role || payload.isActive || payload.isDeleted !== undefined)) {
       throw new AppError(httpStatus.FORBIDDEN, "You can't change your own role or account status");
@@ -71,9 +77,6 @@ const updateUser = async (userId: string, payload: Partial<IUser>, decodedToken:
       if (await User.exists({ email: payload.email, _id: { $ne: userId } })) {
         throw new AppError(httpStatus.BAD_REQUEST, "Another account already uses this email");
       }
-    }
-    if (payload.password) {
-      payload.password = await bcryptjs.hash(payload.password, Number(envVars.BCRYPT_SALT_ROUNDS) || 10);
     }
   }
 
