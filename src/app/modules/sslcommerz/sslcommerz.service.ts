@@ -45,6 +45,7 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
       url: envVars.SSL.SSL_COMMERZ_PAYMNET_API,
       data: data,
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      timeout: 30000,
     });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,7 +59,18 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
     return result;
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError(httpStatus.BAD_GATEWAY, "Could not reach SSLCommerz. Please try again.");
+    // keep the real cause in the server log; tell the traveler what it means for them
+    const status = (error as { response?: { status?: number } }).response?.status;
+    const code = (error as { code?: string }).code;
+    // eslint-disable-next-line no-console
+    console.error(`SSLCommerz init failed: ${status ? `HTTP ${status}` : code ?? "network error"} from ${envVars.SSL.SSL_COMMERZ_PAYMNET_API}`);
+    throw new AppError(
+      httpStatus.BAD_GATEWAY,
+      status && status >= 500
+        ? "The payment gateway (SSLCommerz) is having problems right now. Nothing was booked or charged — please try again in a few minutes."
+        : "Couldn't connect to the payment gateway (SSLCommerz). Nothing was booked or charged — please check your connection and try again.",
+      { code: "PAYMENT_GATEWAY_DOWN" },
+    );
   }
 };
 
