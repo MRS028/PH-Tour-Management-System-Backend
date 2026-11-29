@@ -15,7 +15,8 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
       success_url: `${envVars.SSL.SSL_COMMERZ_SUCCESS_BACKEND_URL}?transactionId=${payload.transactionId}&amount=${payload.amount}&status=success`,
       fail_url: `${envVars.SSL.SSL_COMMERZ_FAIL_BACKEND_URL}?transactionId=${payload.transactionId}&amount=${payload.amount}&status=fail`,
       cancel_url: `${envVars.SSL.SSL_COMMERZ_CANCEL_BACKEND_URL}?transactionId=${payload.transactionId}&amount=${payload.amount}&status=cancel`,
-      // ipn_url: "http://localhost:3030/ipn",
+      // only sent when configured: SSLCommerz must be able to reach it (not localhost)
+      ...(envVars.SSL.SSL_COMMERZ_IPN_URL ? { ipn_url: envVars.SSL.SSL_COMMERZ_IPN_URL } : {}),
       shipping_method: "N/A",
       product_name: "Tour",
       product_category: "Service",

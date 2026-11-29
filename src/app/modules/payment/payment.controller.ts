@@ -44,6 +44,14 @@ const successPayment = catchAsync(async (req: Request, res: Response) => {
   }
 });
 
+/** SSLCommerz IPN (server to server). Always 200 so SSLCommerz doesn't keep retrying. */
+const ipnPayment = catchAsync(async (req: Request, res: Response) => {
+  const result = await PaymentService.ipnPayment(req.body ?? {});
+  // eslint-disable-next-line no-console
+  console.log(`SSLCommerz IPN ${String(req.body?.tran_id ?? "?")}: ${result.reason}`);
+  res.status(200).json({ success: true, ...result });
+});
+
 const failPayment = catchAsync(async (req: Request, res: Response) => {
   const { transactionId, amount } = params(req);
   const result = await PaymentService.failPayment(transactionId);
@@ -68,6 +76,7 @@ const downloadInvoice = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const PaymentController = {
+  ipnPayment,
   downloadInvoice,
   initPayment,
   successPayment,

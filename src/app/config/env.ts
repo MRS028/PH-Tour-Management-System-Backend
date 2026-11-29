@@ -42,6 +42,8 @@ interface EnvConfig {
     SSL_COMMERZ_SUCCESS_FRONTEND_URL: string;
     SSL_COMMERZ_FAIL_FRONTEND_URL: string;
     SSL_COMMERZ_CANCEL_FRONTEND_URL: string;
+    /** optional: public URL of POST /payment/ipn (sent to SSLCommerz with each payment) */
+    SSL_COMMERZ_IPN_URL?: string;
   };
 }
 
@@ -132,6 +134,7 @@ const loadEnvVariables = (): EnvConfig => {
         .SSL_COMMERZ_FAIL_FRONTEND_URL as string,
       SSL_COMMERZ_CANCEL_FRONTEND_URL: process.env
         .SSL_COMMERZ_CANCEL_FRONTEND_URL as string,
+      SSL_COMMERZ_IPN_URL: process.env.SSL_COMMERZ_IPN_URL || undefined,
     },
   };
 };

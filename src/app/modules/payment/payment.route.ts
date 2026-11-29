@@ -18,10 +18,12 @@ router.get(
   checkAuth(...Object.values(Role)),
   PaymentController.downloadInvoice,
 );
-// these three are called by SSLCommerz, so they stay public
+// these are called by SSLCommerz, so they stay public
 router.post("/success", PaymentController.successPayment);
 router.post("/fail", PaymentController.failPayment);
 router.post("/cancel", PaymentController.cancelPayment);
+// IPN: SSLCommerz confirms payments here even if the browser never comes back
+router.post("/ipn", PaymentController.ipnPayment);
 
 
 export const PaymentRoutes = router;

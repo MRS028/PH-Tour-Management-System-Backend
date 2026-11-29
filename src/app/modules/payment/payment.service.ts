@@ -100,6 +100,30 @@ const successPayment = async (transactionId: string, valId?: string) => {
   return { success: true, message: "Payment completed successfully", bookingId: String(payment.booking) };
 };
 
+/**
+ * IPN: SSLCommerz calls this server-to-server after a payment, even when the traveler closed the
+ * browser before the redirect. Only a payment confirmed by the validation API changes anything,
+ * so a forged notification can't mark a booking paid or failed. Safe to receive more than once.
+ */
+const ipnPayment = async (body: Record<string, unknown>) => {
+  const transactionId = String(body.tran_id ?? "");
+  const valId = String(body.val_id ?? "");
+  const status = String(body.status ?? "").toUpperCase();
+  if (!transactionId) return { handled: false, reason: "missing tran_id" };
+
+  const payment = await Payment.findOne({ transactionId });
+  if (!payment) return { handled: false, reason: "unknown transaction" };
+  if (payment.status === PAYMENT_STATUS.PAID) return { handled: true, reason: "already paid" };
+  if ((status !== "VALID" && status !== "VALIDATED") || !valId) return { handled: false, reason: `ignored status ${status || "none"}` };
+
+  const { valid, data } = await SSLService.validatePayment(valId, transactionId, payment.amount);
+  if (!valid) return { handled: false, reason: "validation failed" };
+
+  const paid = await settle(transactionId, PAYMENT_STATUS.PAID, BOOKING_STATUS.CONFIRMED, data);
+  if (paid) onBookingEvent(String(paid.booking), "paid");
+  return { handled: true, reason: "confirmed" };
+};
+
 const failPayment = async (transactionId: string) => {
   const payment = await settle(transactionId, PAYMENT_STATUS.FAILED, BOOKING_STATUS.FAILED);
   if (payment) onBookingEvent(String(payment.booking), "payment_failed");
@@ -115,6 +139,7 @@ const cancelPayment = async (transactionId: string) => {
 export const PaymentService = {
   initPayment,
   successPayment,
+  ipnPayment,
   failPayment,
   cancelPayment,
 };
