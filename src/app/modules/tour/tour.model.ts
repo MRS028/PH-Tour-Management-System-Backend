@@ -1,3 +1,4 @@
+import { slugify } from "../../utils/slugify";
 import { model, Schema } from "mongoose";
 import { ITour, ITourType } from "./tour.interface";
 
@@ -27,8 +28,8 @@ const tourSchema = new Schema<ITour>(
     arrivalLocation: { type: String },
     included: { type: [String] },
     excluded: { type: [String] },
-    aminities: { type: [String] },
-    tourPlan: { type: String },
+    amenities: { type: [String] },
+    tourPlan: { type: [String] },
     maxGuest: { type: Number },
     minAge: { type: Number },
     division: { type: Schema.Types.ObjectId, ref: "Division", required: true },
@@ -42,10 +43,11 @@ const tourSchema = new Schema<ITour>(
 
 tourSchema.pre("save", async function (next) {
   if (this.isModified("title") || this.isNew) {
-    const baseSlug = this.title.toLowerCase().split(" ").join("-");
+    const baseSlug = slugify(this.title);
     let slug = `${baseSlug}-tour`;
     let counter = 0;
-    while (await Tour.exists({ slug })) {
+    // ignore this tour itself when checking for duplicates
+    while (await Tour.exists({ slug, _id: { $ne: this._id } })) {
       slug = `${baseSlug}-tour-${counter++}`;
     }
     this.slug = slug;
@@ -56,13 +58,13 @@ tourSchema.pre("save", async function (next) {
 tourSchema.pre("findOneAndUpdate", async function (next) {
   const update = this.getUpdate() as Partial<ITour>;
    if (update.title) {
-        const baseSlug = update.title.toLowerCase().split(" ").join("-")
-        let slug = `${baseSlug}`
-
+        const baseSlug = slugify(update.title)
+        let slug = `${baseSlug}-tour`
 
         let counter = 0;
-        while (await Tour.exists({ slug })) {
-            slug = `${baseSlug}-tour-${counter++}` // dhaka-division-2
+        const selfId = this.getQuery()._id;
+        while (await Tour.exists({ slug, _id: { $ne: selfId } })) {
+            slug = `${baseSlug}-tour-${counter++}`
         }
 
         update.slug = slug

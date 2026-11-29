@@ -10,14 +10,13 @@ export const createUserSchema = z.object({
     .string({ message: "Password Must be String" })
     .min(8, { message: "Password is too short" })
     .max(50)
-    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/, {
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/, {
       message:
         "Password must contain at least one uppercase letter, one lowercase letter, and one number",
-    })
-    .optional(),
+    }),
   phone: z
     .string({ message: "Phone Must be String" })
-    .regex(/^\+8801\d{9}|01\d{9}$/, {
+    .regex(/^(\+8801\d{9}|01\d{9})$/, {
       message:
         "Phone number must be valid for Bangladesh. Format: +8801XXXXXXXXX or 01XXXXXXXXX",
     })
@@ -26,7 +25,6 @@ export const createUserSchema = z.object({
 });
 
 export const updateUserSchema = z.object({
-  id: z.string({ message: "ID must be a string" }).uuid(),
   name: z
     .string({ message: "Name Must be String" })
     .min(2, { message: "Name is too short" })
@@ -40,28 +38,27 @@ export const updateUserSchema = z.object({
     .string({ message: "Password Must be String" })
     .min(8, { message: "Password is too short" })
     .max(50)
-    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/, {
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/, {
       message:
         "Password must contain at least one uppercase letter, one lowercase letter, and one number",
     })
     .optional(),
   phone: z
     .string({ message: "Phone Must be String" })
-    .regex(/^\+8801\d{9}|01\d{9}$/, {
+    .regex(/^(\+8801\d{9}|01\d{9})$/, {
       message:
         "Phone number must be valid for Bangladesh. Format: +8801XXXXXXXXX or 01XXXXXXXXX",
     })
     .optional(),
   address: z.string({ message: "Address Must be String" }).max(150).optional(),
   role: z
-    // enum(["user", "admin"], { message: "Role must be either 'user' or 'admin'" })
     .enum(Object.values(Role) as [string, ...string[]], {
-      message: "Role must be either 'user' or 'admin'",
+      message: `Role must be one of: ${Object.values(Role).join(", ")}`,
     })
     .optional(),
   isActive: z
     .enum(Object.values(isActive) as [string, ...string[]], {
-      message: "isActive must be either 'active' or 'inactive'",
+      message: `isActive must be one of: ${Object.values(isActive).join(", ")}`,
     })
     .optional(),
   isDeleted: z.boolean({ message: "isDeleted must be boolean" }).optional(),

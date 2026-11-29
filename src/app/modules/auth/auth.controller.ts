@@ -10,6 +10,7 @@ import { setAuthCookie } from "../user/setCookie";
 import { JwtPayload } from "jsonwebtoken";
 import { createUserToken } from "../../utils/userToken";
 import passport from "passport";
+import { envVars } from "../../config/env";
 
 const credentialsLogin = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
@@ -23,7 +24,12 @@ const credentialsLogin = catchAsync(
           return next(new AppError(httpStatus.BAD_REQUEST, err.message));
         }
         if (!user) {
-          return next(new AppError(httpStatus.UNAUTHORIZED, info.message));
+          const notVerified = info?.code === "EMAIL_NOT_VERIFIED";
+          return next(
+            new AppError(notVerified ? httpStatus.FORBIDDEN : httpStatus.UNAUTHORIZED, info?.message ?? "Invalid email or password", {
+              code: info?.code,
+            }),
+          );
         }
 
         const userTokens = createUserToken(user);
@@ -59,7 +65,7 @@ const getNewAccessToken = catchAsync(
     const tokeninfo = await AuthService.getNewAccessToken(
       refreshToken as string
     );
-    setAuthCookie(res, tokeninfo.accessToken);
+    setAuthCookie(res, tokeninfo);
 
     sendResponse(res, {
       success: true,
@@ -71,17 +77,9 @@ const getNewAccessToken = catchAsync(
 );
 const logout = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    res.clearCookie("accessToken", { httpOnly: true });
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      sameSite: "none",
-      secure: true,
-    });
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: true,
-    });
+    // must match the options used in setAuthCookie
+    res.clearCookie("accessToken", { httpOnly: true, secure: false });
+    res.clearCookie("refreshToken", { httpOnly: true, secure: false });
 
     sendResponse(res, {
       success: true,
@@ -121,16 +119,9 @@ const googleCallback = catchAsync(
     if (!user) {
       return next(new AppError(httpStatus.UNAUTHORIZED, "Unauthorized"));
     }
-    const tokenInfo = await createUserToken(user);
+    const tokenInfo = createUserToken(user);
     setAuthCookie(res, tokenInfo);
-    res.redirect(`${process.env.FRONTEND_URL}/${redirectTo}`);
-
-    sendResponse(res, {
-      success: true,
-      statusCode: httpStatus.OK,
-      message: "Google authentication successful",
-      data: user,
-    });
+    res.redirect(`${envVars.FRONTEND_URL}/${redirectTo}`);
   }
 );
 

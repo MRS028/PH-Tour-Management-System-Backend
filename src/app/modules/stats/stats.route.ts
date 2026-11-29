@@ -1,0 +1,20 @@
+import { Request, Response, Router } from "express";
+import { checkAuth } from "../../middlewares/checkAuth";
+import { catchAsync } from "../../utils/catchAsync";
+import { sendResponse } from "../../utils/sendResponse";
+import { Role } from "../user/user.interface";
+import { StatsService } from "./stats.service";
+
+const router = Router();
+
+// GET /api/v1/stats → numbers for the admin overview dashboard
+router.get(
+  "/",
+  checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+  catchAsync(async (_req: Request, res: Response) => {
+    const data = await StatsService.getOverview();
+    sendResponse(res, { statusCode: 200, success: true, message: "Stats fetched successfully", data });
+  }),
+);
+
+export const StatsRoutes = router;

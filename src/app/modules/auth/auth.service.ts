@@ -38,10 +38,8 @@ import { envVars } from "../../config/env";
 // };
 
 const getNewAccessToken = async (refreshToken: string) => {
-  const newAccessToken = await createNewAccessTokenWithRefreshToken(
-    refreshToken
-  );
-  return { accessToken: newAccessToken };
+  // returns { accessToken: string }
+  return await createNewAccessTokenWithRefreshToken(refreshToken);
 };
 const resetPassword = async (oldPassword: string, newPassword: string, decodedToken: JwtPayload) => {
   const user = await User.findById(decodedToken.id);
@@ -50,13 +48,22 @@ const resetPassword = async (oldPassword: string, newPassword: string, decodedTo
     throw new AppError(httpStatus.BAD_REQUEST, "User not found");
   }
 
-  const isOldPasswordMatched = await bcryptjs.compare(
-    oldPassword,
-    user.password as string
-  );
+  // Google accounts have no password yet — let them set one without an old password
+  if (user.password) {
+    if (!oldPassword) {
+      throw new AppError(httpStatus.BAD_REQUEST, "Current password is required");
+    }
+    const isOldPasswordMatched = await bcryptjs.compare(oldPassword, user.password);
+    if (!isOldPasswordMatched) {
+      throw new AppError(httpStatus.BAD_REQUEST, "Current password is incorrect");
+    }
+  }
 
-  if (!isOldPasswordMatched) {
-    throw new AppError(httpStatus.BAD_REQUEST, "Old password is incorrect");
+  if (newPassword && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,50}$/.test(newPassword)) {
+    throw new AppError(
+      httpStatus.BAD_REQUEST,
+      "New password must be 8+ characters with an uppercase letter, a lowercase letter and a number",
+    );
   }
 
 

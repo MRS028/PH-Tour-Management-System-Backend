@@ -23,6 +23,14 @@ interface EnvConfig {
   CLOUDINARY_API_SECRET: string;
   CLOUDINARY_URL: string;
   CLOUDINARY_FOLDER: string;
+  /** optional — without it, development prints verification codes to the console */
+  SMTP: {
+    HOST?: string;
+    PORT: number;
+    USER?: string;
+    PASS?: string;
+    FROM: string;
+  };
   SSL: {
     SSL_COMMERZ_STORE_ID: string;
     SSL_COMMERZ_STORE_PASSWORD: string;
@@ -98,6 +106,13 @@ const loadEnvVariables = (): EnvConfig => {
     CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET as string,
     CLOUDINARY_URL: process.env.CLOUDINARY_URL as string,
     CLOUDINARY_FOLDER: process.env.CLOUDINARY_FOLDER as string,
+    SMTP: {
+      HOST: process.env.SMTP_HOST,
+      PORT: Number(process.env.SMTP_PORT) || 587,
+      USER: process.env.SMTP_USER,
+      PASS: process.env.SMTP_PASS,
+      FROM: process.env.SMTP_FROM || "TourPro <no-reply@tourpro.app>",
+    },
     SSL: {
       SSL_COMMERZ_STORE_ID: process.env.SSL_COMMERZ_STORE_ID as string,
       SSL_COMMERZ_STORE_PASSWORD: process.env

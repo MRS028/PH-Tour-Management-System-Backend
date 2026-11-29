@@ -1,4 +1,3 @@
-import httpStatus from "http-status-codes";
 import bcryptjs from "bcryptjs";
 // passportjs configuration
 import passport, { Profile } from "passport";
@@ -9,9 +8,8 @@ import {
 } from "passport-google-oauth20";
 import { envVars } from "./env";
 import { User } from "../modules/user/user.model";
-import { Role } from "../modules/user/user.interface";
+import { isActive, Role } from "../modules/user/user.interface";
 import { Strategy as LocalStrateegy } from "passport-local";
-import AppError from "../errorHelpers/AppError";
 
 passport.use(
   new LocalStrateegy(
@@ -21,9 +19,9 @@ passport.use(
     },
     async (email, password, done) => {
       try {
-        const isUserExist = await User.findOne({ email });
+        const isUserExist = await User.findOne({ email: email.toLowerCase().trim() });
         if (!isUserExist) {
-          return done(null, false, { message: "User not found" });
+          return done(null, false, { message: "No account found with this email" });
         }
         const isGoogleAuthenticated = isUserExist.auths?.some(
           (auth) => auth.provider === "google"
@@ -59,12 +57,30 @@ passport.use(
           });
         }
 
+        if (!isUserExist.password) {
+          return done(null, false, { message: "This account has no password. Sign in with Google instead." });
+        }
+
         const isPasswordMatched = await bcryptjs.compare(
           password as string,
           isUserExist.password as string
         );
         if (!isPasswordMatched) {
-          throw new AppError(httpStatus.BAD_REQUEST, "incorrect password");
+          return done(null, false, { message: "Incorrect password" });
+        }
+
+        if (isUserExist.isDeleted) {
+          return done(null, false, { message: "This account has been deleted" });
+        }
+        if (isUserExist.isActive === isActive.BLOCKED || isUserExist.isActive === isActive.INACTIVE) {
+          return done(null, false, { message: `This account is ${isUserExist.isActive.toLowerCase()}. Please contact support.` });
+        }
+        // checked after the password so unverified status isn't leaked to strangers
+        if (!isUserExist.isVerified) {
+          return done(null, false, {
+            message: "Please verify your email before logging in.",
+            code: "EMAIL_NOT_VERIFIED",
+          } as { message: string });
         }
 
         return done(null, isUserExist);
