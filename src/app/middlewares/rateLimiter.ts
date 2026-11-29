@@ -59,3 +59,6 @@ export const inquiryLimiter = limiter(60 * MINUTE, 5, "You've sent several messa
 
 /** AI assistant: 20 messages per IP every 10 minutes (each one costs model tokens). */
 export const assistantLimiter = limiter(10 * MINUTE, 20, "You're sending messages quickly.");
+
+/** Promo code checks: 20 per IP every 10 minutes (stops guessing codes). */
+export const couponLimiter = limiter(10 * MINUTE, 20, "Too many promo code attempts.");

@@ -26,6 +26,10 @@ export interface IPayment {
    transactionId: string;
    status: PAYMENT_STATUS;
    amount: number;
+   /** price before the promo code; amount is what's actually charged */
+   originalAmount?: number;
+   discount?: number;
+   couponCode?: string;
    // eslint-disable-next-line @typescript-eslint/no-explicit-any
    paymentGatewayData?: any;
    invoiceUrl?: string;

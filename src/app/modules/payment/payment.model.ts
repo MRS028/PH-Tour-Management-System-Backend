@@ -24,6 +24,9 @@ const paymentSchema = new Schema<IPayment>(
         type: Number,
         required: true,
     },
+    originalAmount: { type: Number },
+    discount: { type: Number, default: 0 },
+    couponCode: { type: String },
     paymentGatewayData: {
         type: Schema.Types.Mixed,
     },

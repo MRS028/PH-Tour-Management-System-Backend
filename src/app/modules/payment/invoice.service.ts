@@ -13,10 +13,15 @@ export interface InvoiceData {
   tour: { title: string; startDate?: Date; endDate?: Date; location?: string };
   unitPrice: number;
   guests: number;
+  /** before the promo code */
+  subtotal: number;
+  discount: number;
+  couponCode?: string;
+  /** what was charged */
   amount: number;
 }
 
-const COLORS = { primary: "#6366F1", text: "#0F172A", muted: "#64748B", border: "#E2E8F0", soft: "#F1F5F9", success: "#059669" };
+const COLORS = { primary: "#006A4E", text: "#0F172A", muted: "#64748B", border: "#E2E8F0", soft: "#F1F5F9", success: "#059669" };
 
 // Helvetica has no "৳" glyph, so money is written as "BDT 12,500"
 const money = (n: number) => `BDT ${Math.round(n).toLocaleString("en-IN")}`;
@@ -91,7 +96,7 @@ export const renderInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
     doc.fillColor(COLORS.text).fontSize(11);
     doc.text(money(data.unitPrice), left + 250, y, { width: 100, align: "right" });
     doc.text(String(data.guests), left + 355, y, { width: 40, align: "right" });
-    doc.text(money(data.amount), left + 400, y, { width: width - 410, align: "right" });
+    doc.text(money(data.subtotal), left + 400, y, { width: width - 410, align: "right" });
 
     y += Math.max(40, titleHeight + 24);
     doc.moveTo(left, y).lineTo(right, y).strokeColor(COLORS.border).stroke();
@@ -104,7 +109,8 @@ export const renderInvoicePdf = (data: InvoiceData): Promise<Buffer> =>
       doc.fillColor(COLORS.text).text(v, left + 400, y, { width: width - 410, align: "right" });
       y += bold ? 24 : 20;
     };
-    total("Subtotal", money(data.amount));
+    total("Subtotal", money(data.subtotal));
+    if (data.discount > 0) total(`Discount${data.couponCode ? ` (${data.couponCode})` : ""}`, `- ${money(data.discount)}`);
     total("Taxes & fees", money(0));
     total("Total paid", money(data.amount), true);
 
@@ -125,7 +131,7 @@ export const getInvoiceData = async (bookingId: string, requester?: { id: string
   const booking = await Booking.findById(bookingId)
     .populate<{ user: { _id: unknown; name: string; email: string; phone?: string; address?: string } }>("user", "name email phone address")
     .populate<{ tour: { title: string; startDate?: Date; endDate?: Date; location?: string; costFrom?: number } }>("tour", "title startDate endDate location costFrom")
-    .populate<{ payment: { _id: unknown; status: string; amount: number; transactionId: string; updatedAt: Date } }>("payment");
+    .populate<{ payment: { _id: unknown; status: string; amount: number; originalAmount?: number; discount?: number; couponCode?: string; transactionId: string; updatedAt: Date } }>("payment");
 
   if (!booking) throw new AppError(httpStatus.NOT_FOUND, "Booking not found");
 
@@ -156,8 +162,11 @@ export const getInvoiceData = async (bookingId: string, requester?: { id: string
       endDate: booking.tour?.endDate,
       location: booking.tour?.location,
     },
-    unitPrice: booking.payment.amount / booking.guestCount,
+    unitPrice: (booking.payment.originalAmount ?? booking.payment.amount) / booking.guestCount,
     guests: booking.guestCount,
+    subtotal: booking.payment.originalAmount ?? booking.payment.amount,
+    discount: booking.payment.discount ?? 0,
+    couponCode: booking.payment.couponCode,
     amount: booking.payment.amount,
   };
 };
