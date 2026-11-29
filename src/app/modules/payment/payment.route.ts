@@ -18,6 +18,9 @@ router.get(
   checkAuth(...Object.values(Role)),
   PaymentController.downloadInvoice,
 );
+// refunds (admin)
+router.post("/refund/:bookingId", checkAuth(Role.ADMIN, Role.SUPER_ADMIN), PaymentController.refund);
+router.get("/refund/:bookingId/status", checkAuth(Role.ADMIN, Role.SUPER_ADMIN), PaymentController.refundStatus);
 // these are called by SSLCommerz, so they stay public
 router.post("/success", PaymentController.successPayment);
 router.post("/fail", PaymentController.failPayment);

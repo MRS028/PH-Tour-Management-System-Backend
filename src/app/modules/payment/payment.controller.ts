@@ -5,6 +5,7 @@ import { catchAsync } from "../../utils/catchAsync";
 import { sendResponse } from "../../utils/sendResponse";
 import { PaymentService } from "./payment.service";
 import { getInvoiceData, renderInvoicePdf } from "./invoice.service";
+import { refreshRefundStatus, refundBooking } from "./refund.service";
 
 const initPayment = catchAsync(async (req: Request, res: Response) => {
   const result = await PaymentService.initPayment(req.params.bookingId, req.user as JwtPayload);
@@ -75,7 +76,21 @@ const downloadInvoice = catchAsync(async (req: Request, res: Response) => {
   res.end(pdf);
 });
 
+/** Admin: POST /payment/refund/:bookingId { amount?, remarks? } */
+const refund = catchAsync(async (req: Request, res: Response) => {
+  const data = await refundBooking(req.params.bookingId, (req.user as JwtPayload).id, req.body ?? {});
+  sendResponse(res, { statusCode: 200, success: true, message: "Refund started. The traveler has been emailed.", data });
+});
+
+/** Admin: GET /payment/refund/:bookingId/status — asks SSLCommerz for the latest refund status */
+const refundStatus = catchAsync(async (req: Request, res: Response) => {
+  const data = await refreshRefundStatus(req.params.bookingId);
+  sendResponse(res, { statusCode: 200, success: true, message: `Refund is ${data.refund?.status}`, data });
+});
+
 export const PaymentController = {
+  refund,
+  refundStatus,
   ipnPayment,
   downloadInvoice,
   initPayment,

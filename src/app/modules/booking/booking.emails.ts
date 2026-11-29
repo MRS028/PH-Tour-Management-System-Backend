@@ -4,6 +4,7 @@ import { emailLayout, type EmailRow } from "../../utils/emailLayout";
 import { sendEmail, type EmailAttachment } from "../../utils/sendEmail";
 import { getInvoiceData, renderInvoicePdf } from "../payment/invoice.service";
 import { Booking } from "./booking.model";
+import { Payment } from "../payment/payment.model";
 
 export type BookingEmailEvent =
   | "created"
@@ -12,7 +13,8 @@ export type BookingEmailEvent =
   | "payment_cancelled"
   | "cancelled"
   | "confirmed"
-  | "completed";
+  | "completed"
+  | "refunded";
 
 const money = (n: number) => `BDT ${Math.round(n).toLocaleString("en-IN")}`;
 const day = (d?: Date) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "Flexible");
@@ -44,6 +46,20 @@ export const sendBookingEmail = async (bookingId: string, event: BookingEmailEve
   let attachments: EmailAttachment[] | undefined;
 
   switch (event) {
+    case "refunded": {
+      const refund = await Payment.findOne({ booking: booking._id }).select("refund");
+      subject = `Refund started — ${booking.tour?.title}`;
+      content = emailLayout({
+        badge: { text: "Refund", color: COLORS.primary },
+        title: "We've started your refund",
+        intro: `Hi ${first}, we've sent a refund of ${money(refund?.refund?.amount ?? amount)} to SSLCommerz. It usually reaches your card or wallet within 7–10 working days, depending on your bank.`,
+        rows: [...rows, { label: "Refund", value: money(refund?.refund?.amount ?? amount) }, { label: "Reason", value: refund?.refund?.remarks ?? "Booking cancelled" }],
+        cta: { text: "View my bookings", url: myBookings },
+        outro: "Questions about the refund? Just reply to this email.",
+      });
+      break;
+    }
+
     case "created":
       subject = `Complete your booking — ${booking.tour?.title}`;
       content = emailLayout({

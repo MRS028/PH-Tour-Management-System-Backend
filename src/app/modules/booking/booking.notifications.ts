@@ -45,6 +45,9 @@ export const sendBookingNotifications = async (bookingId: string, event: Booking
     case "confirmed":
       await notifyUsers([userId], { type: "booking_confirmed", title: "Booking confirmed", message: `Our team confirmed your booking for ${tour}.`, link: mine });
       break;
+    case "refunded":
+      await notifyUsers([userId], { type: "booking_refunded", title: "Refund started", message: `We've started the refund for ${tour}. It usually takes 7–10 working days.`, link: mine });
+      break;
     case "completed":
       await notifyUsers([userId], { type: "booking_completed", title: "How was your trip?", message: `Tell other travelers about ${tour} — leave a review.`, link: mine });
       break;

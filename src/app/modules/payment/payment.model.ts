@@ -29,8 +29,19 @@ const paymentSchema = new Schema<IPayment>(
     },
     invoiceUrl: {
         type: String
-    }
-    
+    },
+    // set when an admin refunds the payment through SSLCommerz
+    refund: {
+        refundTransId: String,
+        refundRefId: String,
+        amount: Number,
+        remarks: String,
+        status: { type: String, enum: ["processing", "refunded", "cancelled"] },
+        requestedAt: Date,
+        refundedOn: Date,
+        by: { type: Schema.Types.ObjectId, ref: "User" },
+    },
+
   },
   {
     timestamps: true,
