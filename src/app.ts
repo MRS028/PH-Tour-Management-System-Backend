@@ -11,6 +11,8 @@ import expressSession from "express-session";
 import { envVars } from "./app/config/env";
 import helmet from "helmet";
 import { apiLimiter } from "./app/middlewares/rateLimiter";
+import { sanitizeInput } from "./app/middlewares/sanitize";
+import { auditAdminActions } from "./app/modules/audit/audit";
 import { SitemapRoutes } from "./app/modules/seo/sitemap.route";
 
 const app = express();
@@ -51,8 +53,11 @@ app.use(
 );
 app.use(morgan("dev"));
 app.use(express.urlencoded({ extended: true }));
+// no MongoDB operators ($gt, $where…) or prototype keys from request bodies
+app.use(sanitizeInput);
 
-app.use("/api/v1", apiLimiter, router);
+// every successful admin change is written to the audit log
+app.use("/api/v1", apiLimiter, auditAdminActions, router);
 // served at the root so the frontend host can proxy /sitemap.xml to it
 app.use(SitemapRoutes);
 
