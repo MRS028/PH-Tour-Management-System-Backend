@@ -31,3 +31,11 @@ describe("assistant: unlinkUnknownTours", () => {
     expect(unlinkUnknownTours("[Contact](/contact)", cards)).toBe("[Contact](/contact)");
   });
 });
+
+describe("assistant: stripHtml", () => {
+  it("removes pretend buttons and tags the model writes", async () => {
+    const { stripHtml } = await import("../src/app/modules/assistant/assistant.service");
+    expect(stripHtml('Book now:\n<button onclick="x()">Confirm & pay</button>\nThanks')).toBe("Book now:\n\nThanks");
+    expect(stripHtml("<b>Hi</b> there <script>alert(1)</script>")).toBe("Hi there alert(1)");
+  });
+});
