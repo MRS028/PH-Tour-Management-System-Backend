@@ -60,12 +60,27 @@ const getAllTours = async (query: Record<string, string>) => {
   return { data, meta };
 };
 
+/** Seats held by pending + confirmed bookings (same rule as booking creation). */
+const seatsTaken = async (tourId: unknown) => {
+  const [taken] = await Booking.aggregate<{ seats: number }>([
+    { $match: { tour: tourId, status: { $in: [BOOKING_STATUS.PENDING, BOOKING_STATUS.CONFIRMED] } } },
+    { $group: { _id: null, seats: { $sum: "$guestCount" } } },
+  ]);
+  return taken?.seats ?? 0;
+};
+
 const getSingleTour = async (slug: string) => {
   const tour = await Tour.findOne({ slug }).populate(POPULATE);
   if (!tour) {
     throw new AppError(httpStatus.NOT_FOUND, "Tour not found");
   }
-  return tour;
+  const seatsBooked = await seatsTaken(tour._id);
+  return {
+    ...tour.toObject(),
+    seatsBooked,
+    // null = no group-size limit
+    seatsLeft: tour.maxGuest ? Math.max(0, tour.maxGuest - seatsBooked) : null,
+  };
 };
 
 const updateTour = async (id: string, payload: Partial<ITour> & { deleteImages?: string[] }) => {

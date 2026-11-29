@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import app from "./app";
 import { envVars } from "./app/config/env";
 import { seedSuperAdmin } from "./app/utils/seedSuperAdmin";
+import { startBookingLifecycleJob } from "./app/jobs/bookingLifecycle";
 // import { envVars } from "./app/config/env";
 
 let server: Server;
@@ -28,6 +29,7 @@ const startServer = async () => {
 (async () => {
   await startServer();
   await seedSuperAdmin();
+  if (mongoose.connection.readyState === 1) startBookingLifecycleJob();
 })();
 
 // unhandledRejection error
