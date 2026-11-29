@@ -100,3 +100,4 @@ Good to know:
 | Google sign-in returns to `/login?error=google` | callback URL missing from Google's authorized redirect URIs, or `GOOGLE_CALLBACK_URL` is wrong |
 | "The payment gateway (SSLCommerz) is having problems" | the SSLCommerz API answered with an error; check the Render logs for the HTTP status |
 | First request is very slow | the free Render plan was asleep |
+| Build fails with `Could not find a declaration file for module 'express'` | `NODE_ENV=production` made npm skip devDependencies. `.npmrc` (`include=dev`) prevents this; keep it in the repo, or use the build command `npm ci --include=dev && npm run build` |
