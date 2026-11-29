@@ -11,6 +11,7 @@ import expressSession from "express-session";
 import { envVars } from "./app/config/env";
 import helmet from "helmet";
 import { apiLimiter } from "./app/middlewares/rateLimiter";
+import { SitemapRoutes } from "./app/modules/seo/sitemap.route";
 
 const app = express();
 
@@ -52,6 +53,8 @@ app.use(morgan("dev"));
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/v1", apiLimiter, router);
+// served at the root so the frontend host can proxy /sitemap.xml to it
+app.use(SitemapRoutes);
 
 app.get("/", (req: Request, res: Response) => {
   res.status(200).json({
