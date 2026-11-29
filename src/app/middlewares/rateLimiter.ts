@@ -53,3 +53,6 @@ export const verifyLimiter = limiter(15 * MINUTE, 10, "Too many attempts.");
 
 /** New accounts: 10 per IP per hour. */
 export const registerLimiter = limiter(60 * MINUTE, 10, "Too many accounts created from this network.");
+
+/** Contact form: 5 messages per IP per hour. */
+export const inquiryLimiter = limiter(60 * MINUTE, 5, "You've sent several messages already. We'll reply soon.");

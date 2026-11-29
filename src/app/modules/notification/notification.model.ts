@@ -9,6 +9,7 @@ export const NOTIFICATION_TYPES = [
   "booking_completed",
   "user_registered",
   "review_created",
+  "inquiry_created",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
