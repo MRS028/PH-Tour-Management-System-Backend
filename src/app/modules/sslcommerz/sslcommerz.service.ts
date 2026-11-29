@@ -47,18 +47,45 @@ const sslPaymentInit = async (payload: ISslCommerz) => {
     });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return response.data as any;
+    const result = response.data as any;
+    if (result?.status !== "SUCCESS" || !result?.GatewayPageURL) {
+      throw new AppError(
+        httpStatus.BAD_GATEWAY,
+        `SSLCommerz rejected the payment: ${result?.failedreason ?? "unknown reason"}`,
+      );
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError(httpStatus.BAD_GATEWAY, "Could not reach SSLCommerz. Please try again.");
+  }
+};
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
-  } catch (error: any) {
-    // console.log(error);
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      "Failed to initiate SSLCommerz payment",
-    );
+/**
+ * Confirms a payment with SSLCommerz's validation API (server to server).
+ * Never trust the callback alone — anyone could call /payment/success with a made-up transactionId.
+ */
+const validatePayment = async (valId: string, transactionId: string, amount: number) => {
+  try {
+    const { data } = await axios.get<{ status?: string; tran_id?: string; amount?: string }>(envVars.SSL.SSL_COMMERZ_VALIDATION_API, {
+      params: {
+        val_id: valId,
+        store_id: envVars.SSL.SSL_COMMERZ_STORE_ID,
+        store_passwd: envVars.SSL.SSL_COMMERZ_STORE_PASSWORD,
+        format: "json",
+      },
+    });
+    const valid =
+      (data?.status === "VALID" || data?.status === "VALIDATED") &&
+      data?.tran_id === transactionId &&
+      Math.round(Number(data?.amount)) === Math.round(amount);
+    return { valid, data };
+  } catch {
+    return { valid: false, data: null };
   }
 };
 
 export const SSLService = {
   sslPaymentInit,
+  validatePayment,
 };

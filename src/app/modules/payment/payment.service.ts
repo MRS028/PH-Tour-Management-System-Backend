@@ -1,148 +1,111 @@
 import httpStatus from "http-status-codes";
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { JwtPayload } from "jsonwebtoken";
 import AppError from "../../errorHelpers/AppError";
 import { BOOKING_STATUS } from "../booking/booking.interface";
 import { Booking } from "../booking/booking.model";
-import { ISslCommerz } from "../sslcommerz/sslcommerz.interface";
 import { SSLService } from "../sslcommerz/sslcommerz.service";
+import { Role } from "../user/user.interface";
+import { IUser } from "../user/user.interface";
 import { PAYMENT_STATUS } from "./payment.interface";
 import { Payment } from "./payment.model";
 
-const initPayment = async (bookingId: string) => {
+const newTransactionId = () => `TRXN${Date.now()}${Math.floor(Math.random() * 1000)}`;
+
+/** Starts (or retries) payment for a pending/failed booking and returns the SSLCommerz page URL. */
+const initPayment = async (bookingId: string, decodedToken: JwtPayload) => {
+  const booking = await Booking.findById(bookingId).populate<{ user: IUser & { _id: string } }>("user", "name email phone address");
+  if (!booking) {
+    throw new AppError(httpStatus.NOT_FOUND, "Booking not found");
+  }
+
+  const isAdmin = decodedToken.role === Role.ADMIN || decodedToken.role === Role.SUPER_ADMIN;
+  if (!isAdmin && String(booking.user._id) !== decodedToken.id) {
+    throw new AppError(httpStatus.FORBIDDEN, "You can only pay for your own bookings");
+  }
+  if (booking.status === BOOKING_STATUS.CANCELLED || booking.status === BOOKING_STATUS.COMPLETED) {
+    throw new AppError(httpStatus.BAD_REQUEST, `This booking is ${booking.status} and can't be paid`);
+  }
+
   const payment = await Payment.findOne({ booking: bookingId });
-
   if (!payment) {
-    throw new AppError(
-      httpStatus.NOT_FOUND,
-      "Payment Not Found. You have not booked this tour",
-    );
+    throw new AppError(httpStatus.NOT_FOUND, "Payment record not found for this booking");
+  }
+  if (payment.status === PAYMENT_STATUS.PAID) {
+    throw new AppError(httpStatus.BAD_REQUEST, "This booking is already paid");
   }
 
-  const booking = await Booking.findById(payment.booking).populate(
-    "user",
-    "name email phone address",
-  );
-
-  if (!booking?.user) {
-    throw new AppError(httpStatus.NOT_FOUND, "Booking user not found");
+  // SSLCommerz rejects re-used transaction ids, so every attempt gets a fresh one
+  payment.transactionId = newTransactionId();
+  payment.status = PAYMENT_STATUS.PENDING;
+  await payment.save();
+  if (booking.status === BOOKING_STATUS.FAILED) {
+    booking.status = BOOKING_STATUS.PENDING;
+    await booking.save();
   }
 
-  const userAddress = (booking?.user as any).address;
-  const userEmail = (booking?.user as any).email;
-  const userPhoneNumber = (booking?.user as any).phone;
-  const userName = (booking?.user as any).name;
-
-  const sslPayload: ISslCommerz = {
-    address: userAddress,
-    email: userEmail,
-    phone: userPhoneNumber,
-    name: userName,
+  const sslPayment = await SSLService.sslPaymentInit({
+    address: booking.user.address as string,
+    email: booking.user.email,
+    phone: booking.user.phone as string,
+    name: booking.user.name,
     currency: "BDT",
     amount: payment.amount,
     transactionId: payment.transactionId,
-  };
+  });
 
-  const sslPayment = await SSLService.sslPaymentInit(sslPayload);
-
-  return {
-    paymentUrl: sslPayment.GatewayPageURL,
-  };
+  return { paymentUrl: sslPayment.GatewayPageURL as string };
 };
-const successPayment = async (query: Record<string, string>) => {
-  // Update Booking Status to Confirm
-  // Update Payment Status to PAID
 
+/** Updates payment + booking together so they never disagree. */
+const settle = async (transactionId: string, paymentStatus: PAYMENT_STATUS, bookingStatus: BOOKING_STATUS, gatewayData?: unknown) => {
   const session = await Booking.startSession();
   session.startTransaction();
-
   try {
-    const updatedPayment = await Payment.findOneAndUpdate(
-      { transactionId: query.transactionId },
-      {
-        status: PAYMENT_STATUS.PAID,
-      },
-      { new: true, runValidators: true, session: session },
+    const payment = await Payment.findOneAndUpdate(
+      { transactionId, status: { $ne: PAYMENT_STATUS.PAID } }, // never overwrite a paid payment
+      { status: paymentStatus, ...(gatewayData ? { paymentGatewayData: gatewayData } : {}) },
+      { new: true, runValidators: true, session },
     );
-
-    await Booking.findByIdAndUpdate(
-      updatedPayment?.booking,
-      { status: BOOKING_STATUS.COMPLETED },
-      { runValidators: true, session },
-    );
-
-    await session.commitTransaction(); //transaction
-    session.endSession();
-    return { success: true, message: "Payment Completed Successfully" };
+    if (payment) {
+      await Booking.findByIdAndUpdate(payment.booking, { status: bookingStatus }, { runValidators: true, session });
+    }
+    await session.commitTransaction();
+    return payment;
   } catch (error) {
-    await session.abortTransaction(); // rollback
-    session.endSession();
-    // throw new AppError(httpStatus.BAD_REQUEST, error) ❌❌
+    await session.abortTransaction();
     throw error;
+  } finally {
+    session.endSession();
   }
 };
-const failPayment = async (query: Record<string, string>) => {
-  // Update Booking Status to FAIL
-  // Update Payment Status to FAIL
 
-  const session = await Booking.startSession();
-  session.startTransaction();
-
-  try {
-    const updatedPayment = await Payment.findOneAndUpdate(
-      { transactionId: query.transactionId },
-      {
-        status: PAYMENT_STATUS.FAILED,
-      },
-      { new: true, runValidators: true, session: session },
-    );
-
-    await Booking.findByIdAndUpdate(
-      updatedPayment?.booking,
-      { status: BOOKING_STATUS.FAILED },
-      { runValidators: true, session },
-    );
-
-    await session.commitTransaction(); //transaction
-    session.endSession();
-    return { success: false, message: "Payment Failed" };
-  } catch (error) {
-    await session.abortTransaction(); // rollback
-    session.endSession();
-    // throw new AppError(httpStatus.BAD_REQUEST, error) ❌❌
-    throw error;
+const successPayment = async (transactionId: string, valId?: string) => {
+  const payment = await Payment.findOne({ transactionId });
+  if (!payment) {
+    return { success: false, message: "Payment not found" };
   }
+  if (payment.status === PAYMENT_STATUS.PAID) {
+    return { success: true, message: "Payment already completed", bookingId: String(payment.booking) };
+  }
+
+  const { valid, data } = valId ? await SSLService.validatePayment(valId, transactionId, payment.amount) : { valid: false, data: null };
+  if (!valid) {
+    await settle(transactionId, PAYMENT_STATUS.FAILED, BOOKING_STATUS.FAILED, data ?? undefined);
+    return { success: false, message: "We could not verify this payment with SSLCommerz" };
+  }
+
+  await settle(transactionId, PAYMENT_STATUS.PAID, BOOKING_STATUS.CONFIRMED, data);
+  return { success: true, message: "Payment completed successfully", bookingId: String(payment.booking) };
 };
-const cancelPayment = async (query: Record<string, string>) => {
-  // Update Booking Status to CANCEL
-  // Update Payment Status to CANCEL
 
-  const session = await Booking.startSession();
-  session.startTransaction();
+const failPayment = async (transactionId: string) => {
+  await settle(transactionId, PAYMENT_STATUS.FAILED, BOOKING_STATUS.FAILED);
+  return { success: false, message: "Payment failed" };
+};
 
-  try {
-    const updatedPayment = await Payment.findOneAndUpdate(
-      { transactionId: query.transactionId },
-      {
-        status: PAYMENT_STATUS.CANCELLED,
-      },
-      { runValidators: true, session: session },
-    );
-
-    await Booking.findByIdAndUpdate(
-      updatedPayment?.booking,
-      { status: BOOKING_STATUS.CANCELLED },
-      { runValidators: true, session },
-    );
-
-    await session.commitTransaction(); //transaction
-    session.endSession();
-    return { success: false, message: "Payment Cancelled" };
-  } catch (error) {
-    await session.abortTransaction(); // rollback
-    session.endSession();
-    // throw new AppError(httpStatus.BAD_REQUEST, error) ❌❌
-    throw error;
-  }
+const cancelPayment = async (transactionId: string) => {
+  await settle(transactionId, PAYMENT_STATUS.CANCELLED, BOOKING_STATUS.FAILED);
+  return { success: false, message: "Payment cancelled" };
 };
 
 export const PaymentService = {

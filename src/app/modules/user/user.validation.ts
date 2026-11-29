@@ -52,14 +52,13 @@ export const updateUserSchema = z.object({
     .optional(),
   address: z.string({ message: "Address Must be String" }).max(150).optional(),
   role: z
-    // enum(["user", "admin"], { message: "Role must be either 'user' or 'admin'" })
     .enum(Object.values(Role) as [string, ...string[]], {
-      message: "Role must be either 'user' or 'admin'",
+      message: `Role must be one of: ${Object.values(Role).join(", ")}`,
     })
     .optional(),
   isActive: z
     .enum(Object.values(isActive) as [string, ...string[]], {
-      message: "isActive must be either 'active' or 'inactive'",
+      message: `isActive must be one of: ${Object.values(isActive).join(", ")}`,
     })
     .optional(),
   isDeleted: z.boolean({ message: "isDeleted must be boolean" }).optional(),

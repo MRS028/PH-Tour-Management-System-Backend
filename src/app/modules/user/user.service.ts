@@ -5,91 +5,89 @@ import { IAuthProvider, IUser, Role } from "./user.interface";
 import { User } from "./user.model";
 import bcryptjs from "bcryptjs";
 import { envVars } from "../../config/env";
+import { QueryBuilder } from "../../utils/QueryBuilder";
+import { deleteFromCloudinary } from "../../config/cloudinary.config";
+
+const isAdmin = (role?: string) => role === Role.ADMIN || role === Role.SUPER_ADMIN;
+
+/** Fields a traveler/guide may change on their own profile. */
+const SELF_EDITABLE: (keyof IUser)[] = ["name", "phone", "address", "picture"];
 
 const createUser = async (payload: Partial<IUser>) => {
   const { password, ...rest } = payload;
   const email = payload.email?.toLowerCase().trim();
 
-  // Check if user already exists
-
-  const isUserExist = await User.findOne({ email });
-  if (isUserExist) {
-    throw new AppError(
-      httpStatus.BAD_REQUEST,
-      "User with this email already exists"
-    );
+  if (await User.exists({ email })) {
+    throw new AppError(httpStatus.BAD_REQUEST, "User with this email already exists");
   }
-  //password hashing
-  const hashedPassword = await bcryptjs.hash(password as string, 10);
-  // console.log("hashed pass",hashedPassword);
 
-  //hashpass checked
-  // const isPasswordMatched = await bcryptjs.compare(password as string, hashedPassword);
-  // console.log("password matched",isPasswordMatched);
+  const hashedPassword = await bcryptjs.hash(password as string, Number(envVars.BCRYPT_SALT_ROUNDS) || 10);
 
   const authProvider: IAuthProvider = {
     provider: "credentials",
     providerId: email as string,
   };
 
-  const user = await User.create({
+  // `email` comes after `rest` so the normalized (lowercase) address wins
+  return User.create({
+    ...rest,
     email,
     password: hashedPassword,
     auths: [authProvider],
-    ...rest,
   });
-  return user;
 };
 
-const updateUser = async (
-  userId: string,
-  payload: Partial<IUser>,
-  decodedToken: JwtPayload
-) => {
-
-  const ifUserExist = await User.findById(userId);
-
-  if (!ifUserExist) {
+const updateUser = async (userId: string, payload: Partial<IUser>, decodedToken: JwtPayload) => {
+  const target = await User.findById(userId);
+  if (!target) {
     throw new AppError(httpStatus.NOT_FOUND, "User not found");
   }
 
+  const requesterIsAdmin = isAdmin(decodedToken.role);
+  const isSelf = String(target._id) === decodedToken.id;
 
-  if (payload.role) {
-    if (decodedToken.role === Role.USER || decodedToken.role === Role.GUIDE) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        "You are not allowed to change role"
-      );
+  if (!requesterIsAdmin && !isSelf) {
+    throw new AppError(httpStatus.FORBIDDEN, "You can only update your own profile");
+  }
+
+  let update: Partial<IUser> = payload;
+
+  if (!requesterIsAdmin) {
+    // travelers and guides: profile fields only (role, status, email, password are off limits)
+    update = Object.fromEntries(Object.entries(payload).filter(([key]) => SELF_EDITABLE.includes(key as keyof IUser)));
+  } else {
+    // only a super admin can touch a super admin, or hand out the super admin role
+    if (target.role === Role.SUPER_ADMIN && decodedToken.role !== Role.SUPER_ADMIN) {
+      throw new AppError(httpStatus.FORBIDDEN, "Only a super admin can change a super admin account");
     }
-
-    if (payload.role === Role.SUPER_ADMIN && decodedToken.role === Role.ADMIN) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        "You are not allowed to change role"
-      );
-      // Allow super admin to change role
-    } 
-  }
-
-  if (payload.isActive || payload.isDeleted || payload.isVerified) {
-    if (decodedToken.role === Role.USER || decodedToken.role === Role.GUIDE) {
-      throw new AppError(
-        httpStatus.FORBIDDEN,
-        "You are not allowed to change this field"
-      );
+    if (payload.role === Role.SUPER_ADMIN && decodedToken.role !== Role.SUPER_ADMIN) {
+      throw new AppError(httpStatus.FORBIDDEN, "Only a super admin can grant the super admin role");
+    }
+    if (isSelf && (payload.role || payload.isActive || payload.isDeleted !== undefined)) {
+      throw new AppError(httpStatus.FORBIDDEN, "You can't change your own role or account status");
+    }
+    if (payload.email) {
+      payload.email = payload.email.toLowerCase().trim();
+      if (await User.exists({ email: payload.email, _id: { $ne: userId } })) {
+        throw new AppError(httpStatus.BAD_REQUEST, "Another account already uses this email");
+      }
+    }
+    if (payload.password) {
+      payload.password = await bcryptjs.hash(payload.password, Number(envVars.BCRYPT_SALT_ROUNDS) || 10);
     }
   }
 
-  if (payload.password) {
-    payload.password = await bcryptjs.hash(payload.password as string, Number(envVars.BCRYPT_SALT_ROUNDS));
+  if (Object.keys(update).length === 0) {
+    throw new AppError(httpStatus.BAD_REQUEST, "Nothing to update");
   }
-  const newUpdatedPassword = await User.findByIdAndUpdate(userId, payload, {
-    new: true,
-    runValidators: true,
-  });
 
-  return newUpdatedPassword;
+  const updated = await User.findByIdAndUpdate(userId, update, { new: true, runValidators: true }).select("-password");
 
+  // new avatar uploaded → remove the old one from Cloudinary
+  if (update.picture && target.picture && update.picture !== target.picture) {
+    await deleteFromCloudinary(target.picture);
+  }
+  return updated;
 };
 
 const getMe = async (userId: string) => {
@@ -100,15 +98,17 @@ const getMe = async (userId: string) => {
   return user;
 };
 
-const getAllUsers = async () => {
-  const users = await User.find({});
-  const totalUsers = await User.countDocuments();
-  return { data: users, meta: totalUsers };
+/** searchTerm (name/email/phone), filters like role=ADMIN&isActive=BLOCKED, sort, page, limit */
+const getAllUsers = async (query: Record<string, string>) => {
+  const queryBuilder = new QueryBuilder(User.find({ isDeleted: { $ne: true } }).select("-password"), query);
+  const users = queryBuilder.search(["name", "email", "phone"]).filter().sort().fields().paginate();
+  const [data, meta] = await Promise.all([users.build(), queryBuilder.getMeta()]);
+  return { data, meta };
 };
 
 export const UserServices = {
   createUser,
   getMe,
   getAllUsers,
-  updateUser
+  updateUser,
 };

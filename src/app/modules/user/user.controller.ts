@@ -71,7 +71,8 @@ const updateUser = catchAsync(
       throw new Error("Unauthorized");
     }
 
-    const payload = req.body;
+    // optional avatar upload (multipart field "file")
+    const payload = { ...req.body, ...(req.file && { picture: req.file.path }) };
     const user = await UserServices.updateUser(userId, payload, verifiedToken);
     sendResponse(res, {
       success: true,
@@ -94,12 +95,12 @@ const getMe = catchAsync(async (req: Request, res: Response) => {
 
 const getAllUsers = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
-    const result = await UserServices.getAllUsers();
+    const result = await UserServices.getAllUsers(req.query as Record<string, string>);
     sendResponse(res, {
       success: true,
       statusCode: httpStatus.OK,
       message: "All users fetched successfully",
-      meta: { total: result.meta },
+      meta: result.meta,
       data: result.data,
     });
   }
