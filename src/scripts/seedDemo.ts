@@ -16,6 +16,7 @@ import bcryptjs from "bcryptjs";
 import mongoose, { Types } from "mongoose";
 import { envVars } from "../app/config/env";
 import { Booking } from "../app/modules/booking/booking.model";
+import { Hotel, Vehicle } from "../app/modules/operations/operations.model";
 import "../app/modules/division/division.model"; // registers the model used in populate
 import { Inquiry } from "../app/modules/inquiry/inquiry.model";
 import { Notification } from "../app/modules/notification/notification.model";
@@ -126,6 +127,8 @@ const removeDemo = async () => {
     notifications: (await Notification.collection.deleteMany({ $or: [{ demo: true }, { recipient: { $in: ids } }] })).deletedCount,
     guidesUnassigned: (await Tour.updateMany({ guides: { $in: ids } }, { $pull: { guides: { $in: ids } } })).modifiedCount,
     users: (await User.deleteMany({ _id: { $in: ids } })).deletedCount,
+    vehicles: (await Vehicle.collection.deleteMany({ demo: true })).deletedCount,
+    hotels: (await Hotel.collection.deleteMany({ demo: true })).deletedCount,
   };
   await syncRatings();
   console.log("Removed demo data:", res);
@@ -281,6 +284,71 @@ const addDemo = async () => {
   if (reviewDocs.length) await Review.collection.insertMany(reviewDocs);
   await syncRatings();
 
+  // fleet and partner hotels (fictional names), linked to the tours they serve
+  const byTitle = (part: string) => tours.filter((t) => t.title.toLowerCase().includes(part.toLowerCase())).map((t) => t._id);
+  const fleet: [string, string, string, number, string, string, string[], number?][] = [
+    ["Green Line coach 1", "AC coach", "DHAKA METRO-BA 11-2041", 40, "Abdul Karim", "Dhaka (Arambagh)", ["Cox's Bazar", "Sajek", "Bandarban"]],
+    ["Green Line coach 2", "AC coach", "DHAKA METRO-BA 11-2042", 40, "Mizanur Rahman", "Dhaka (Arambagh)", ["Sylhet Tea", "Tanguar", "Kuakata"]],
+    ["Hiace microbus", "Microbus", "DHAKA METRO-CHA 15-7781", 12, "Selim Mia", "Dhaka (Banani)", ["Old Dhaka", "Paharpur", "Bisnakandi"]],
+    ["Sajek chander gari A", "Jeep (chander gari)", "KHAGRA-THA 11-0193", 14, "Mong Sing Marma", "Khagrachari", ["Sajek"]],
+    ["Bandarban chander gari", "Jeep (chander gari)", "BANDAR-THA 11-0457", 14, "Uching Marma", "Bandarban", ["Bandarban"], 6],
+    ["MV Sundari launch cabin", "Launch cabin", "BIWTA-KH-2210", 30, "Captain Habib", "Mongla", ["Sundarbans", "Nijhum"]],
+    ["Coral speedboat", "Speedboat", "BIWTA-CTG-0832", 10, "Jamal Uddin", "Teknaf", ["Saint Martin"]],
+    ["Kaptai lake boat", "Speedboat", "BIWTA-RNG-0310", 12, "Tushar Chakma", "Rangamati", ["Rangamati"]],
+    ["Corolla sedan", "Sedan", "DHAKA METRO-GA 27-4410", 4, "Rubel Hossain", "Dhaka (Gulshan)", []],
+  ];
+  await Vehicle.collection.insertMany(
+    fleet.map(([name, type, plate, capacity, driverName, base, tourParts, serviceIn], i) => ({
+      name,
+      type,
+      plate,
+      capacity,
+      driverName,
+      driverPhone: phone(),
+      base,
+      status: i === 4 ? "maintenance" : i === 0 || i === 5 ? "on_trip" : "available",
+      nextServiceAt: new Date(now + (serviceIn ?? between(10, 120)) * DAY),
+      tours: tourParts.flatMap(byTitle),
+      createdAt: new Date(now - between(100, 300) * DAY),
+      updatedAt: new Date(now - between(0, 20) * DAY),
+      demo: true,
+    })),
+  );
+  const divisionId = (name: string) => tours.find((t) => t.division?.name === name)?.division as unknown as { _id: Types.ObjectId } | undefined;
+  const stays: [string, string, string, number, number, number, string[], string[], number][] = [
+    ["Laboni Sea View Inn", "Chattogram", "Kolatoli Road, Cox's Bazar", 4, 6500, 18, ["Sea view", "Pool", "Breakfast", "Wi-Fi"], ["Cox's Bazar"], 210],
+    ["Sajek Cloud Cottage", "Chattogram", "Ruilui Para, Sajek", 3, 4200, 10, ["Hill view", "Breakfast", "Bonfire"], ["Sajek"], 45],
+    ["Bandarban Hillside Retreat", "Chattogram", "Meghla, Bandarban", 3, 3800, 12, ["Hill view", "Restaurant", "Wi-Fi"], ["Bandarban"], 150],
+    ["Rangamati Lakeside Lodge", "Chattogram", "Reserve Bazar, Rangamati", 3, 3500, 8, ["Lake view", "Boat jetty", "Breakfast"], ["Rangamati"], 95],
+    ["Coral Bay Guest House", "Chattogram", "West Beach, Saint Martin's", 2, 3000, 10, ["Beach access", "Generator", "Seafood"], ["Saint Martin"], 30],
+    ["Tea Leaf Resort", "Sylhet", "Radhanagar, Srimangal", 4, 7200, 14, ["Tea garden view", "Pool", "Breakfast", "Spa"], ["Sylhet Tea", "Bisnakandi"], 300],
+    ["Mangrove Eco Lodge", "Khulna", "Mongla Port Road", 3, 3200, 12, ["River view", "Restaurant", "Guided walks"], ["Sundarbans"], 120],
+    ["Sunrise Point Guest House", "Barishal", "Zero Point, Kuakata", 3, 3000, 12, ["Beach access", "Breakfast", "Bicycle rental"], ["Kuakata"], 75],
+    ["Puthia Heritage Rest House", "Rajshahi", "Puthia, Rajshahi", 2, 2500, 8, ["Garden", "Breakfast"], ["Paharpur"], 180],
+    ["Panam Riverside Inn", "Dhaka", "Sonargaon, Narayanganj", 3, 4500, 6, ["River view", "Restaurant", "Wi-Fi"], ["Old Dhaka"], 260],
+  ];
+  await Hotel.collection.insertMany(
+    stays
+      .filter(([, division]) => divisionId(division))
+      .map(([name, division, location, stars, ratePerNight, roomsContracted, amenities, tourParts, contractDays], i) => ({
+        name,
+        division: divisionId(division)?._id,
+        location,
+        stars,
+        ratePerNight,
+        roomsContracted,
+        contactName: pick(["Rashed", "Mousumi", "Habibur", "Shirin", "Kawsar", "Nasrin"]) + " (front desk)",
+        contactPhone: phone(),
+        amenities,
+        status: i === 8 ? "paused" : "active",
+        contractEndsAt: new Date(now + contractDays * DAY),
+        tours: tourParts.flatMap(byTitle),
+        createdAt: new Date(now - between(150, 360) * DAY),
+        updatedAt: new Date(now - between(0, 30) * DAY),
+        demo: true,
+      })),
+  );
+
   // contact form messages
   const inquiryList: [string, string, string, string, number][] = [
     ["Plan a new trip", "We are six friends looking at Sajek or Bandarban in the second week of January. Which one is better for first-timers, and can you arrange a private jeep?", "new", "", 1],
@@ -356,7 +424,7 @@ const addDemo = async () => {
 
   const counts = bookings.reduce<Record<string, number>>((m, b) => ({ ...m, [b.status as string]: (m[b.status as string] ?? 0) + 1 }), {});
   console.log(`Added ${userDocs.length} travelers, ${guideDocs.length} guides, ${bookings.length} bookings`, counts);
-  console.log(`      ${reviewDocs.length} reviews, ${inquiryList.length} contact messages, ${feed.length} notifications for each of ${admins.length} admin(s)`);
+  console.log(`      ${fleet.length} vehicles, ${stays.length} partner hotels, ${reviewDocs.length} reviews, ${inquiryList.length} contact messages, ${feed.length} notifications for each of ${admins.length} admin(s)`);
   console.log(`Demo accounts sign in with password ${PASSWORD}, e.g. ${userDocs[0].email} or ${guideDocs[0].email}`);
 };
 

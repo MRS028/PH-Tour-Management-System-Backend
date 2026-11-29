@@ -8,6 +8,7 @@ import { Division } from "../division/division.model";
 import { tourSearchableFields } from "./tour.constant";
 import { ITour } from "./tour.interface";
 import { Tour, TourType } from "./tour.model";
+import { OperationsService } from "../operations/operations.service";
 
 const POPULATE = [
   { path: "division", select: "name slug thumbnail" },
@@ -75,9 +76,10 @@ const getSingleTour = async (slug: string) => {
   if (!tour) {
     throw new AppError(httpStatus.NOT_FOUND, "Tour not found");
   }
-  const seatsBooked = await seatsTaken(tour._id);
+  const [seatsBooked, logistics] = await Promise.all([seatsTaken(tour._id), OperationsService.tourLogistics(tour._id)]);
   return {
     ...tour.toObject(),
+    ...logistics, // stays (partner hotels) + transport (vehicle types)
     seatsBooked,
     // null = no group-size limit
     seatsLeft: tour.maxGuest ? Math.max(0, tour.maxGuest - seatsBooked) : null,
