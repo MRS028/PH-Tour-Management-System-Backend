@@ -3,6 +3,9 @@ import { AuthControllers } from "./auth.controller";
 import { checkAuth } from "../../middlewares/checkAuth";
 import { Role } from "../user/user.interface";
 import passport from "passport";
+import { catchAsync } from "../../utils/catchAsync";
+import { sendResponse } from "../../utils/sendResponse";
+import { requestPasswordReset, resetPasswordWithToken } from "./passwordReset";
 
 const router = Router();
 
@@ -14,6 +17,27 @@ router.post(
   checkAuth(...Object.values(Role)),
   AuthControllers.resetPassword
 );
+
+// forgot password: always 200 so the response never reveals whether an account exists
+router.post(
+  "/forgot-password",
+  catchAsync(async (req: Request, res: Response) => {
+    const email = String(req.body?.email ?? "");
+    if (/^\S+@\S+\.\S+$/.test(email)) await requestPasswordReset(email);
+    sendResponse(res, { statusCode: 200, success: true, message: "If an account exists for this email, a reset link is on its way.", data: null });
+  }),
+);
+
+// set a new password with the emailed token
+router.post(
+  "/set-new-password",
+  catchAsync(async (req: Request, res: Response) => {
+    const { userId, token, newPassword } = req.body ?? {};
+    const data = await resetPasswordWithToken(String(userId ?? ""), String(token ?? ""), String(newPassword ?? ""));
+    sendResponse(res, { statusCode: 200, success: true, message: "Password updated. You can now sign in.", data });
+  }),
+);
+
 router.get(
   "/google",
   async (req: Request, res: Response, next: NextFunction) => {
