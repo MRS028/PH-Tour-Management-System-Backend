@@ -115,7 +115,7 @@ const submit = async (userId: string, nidNumber: unknown, files: Record<string, 
       type: "identity_submitted",
       title: "ID waiting for review",
       message: `${user.name} sent their NID and selfie for verification.`,
-      link: "/dashboard/verifications",
+      link: "/admin/verifications",
     }),
     "identity_submitted",
   );
