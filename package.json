@@ -10,7 +10,8 @@
     "lint": "npx eslint ./src",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed:tours": "ts-node --transpile-only src/scripts/seedTours.ts"
+    "seed:tours": "ts-node --transpile-only src/scripts/seedTours.ts",
+    "seed:demo": "ts-node --transpile-only src/scripts/seedDemo.ts"
   },
   "keywords": [],
   "author": "",
