@@ -7,7 +7,6 @@ import notfound from "./app/middlewares/notfound";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import passport from "passport";
-import expressSession from "express-session";
 import { envVars } from "./app/config/env";
 import helmet from "helmet";
 import { apiLimiter } from "./app/middlewares/rateLimiter";
@@ -26,16 +25,8 @@ app.use(
     crossOriginResourcePolicy: { policy: "cross-origin" },
   }),
 );
-app.use(
-  expressSession({
-    secret: envVars.EXPRESS_SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-  })
-);
-
+// sign-in is stateless (JWT cookies), so Passport runs without server-side sessions
 app.use(passport.initialize());
-app.use(passport.session());
 app.use(cookieParser());
 app.use(express.json({ limit: "1mb" }));
 app.use(
