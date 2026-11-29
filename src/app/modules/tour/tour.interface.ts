@@ -23,6 +23,8 @@ export interface ITour {
   tourPlan?: string[];
   maxGuest?: number;
   minAge?: number;
+  ratingAvg?: number;
+  ratingCount?: number;
   division: Types.ObjectId;
   tourType: Types.ObjectId;
 }

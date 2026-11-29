@@ -8,6 +8,7 @@ import { PaymentRoutes } from "../modules/payment/payment.route";
 import { OtpRoutes } from "../modules/otp/otp.route";
 import { StatsRoutes } from "../modules/stats/stats.route";
 import { NotificationRoutes } from "../modules/notification/notification.route";
+import { ReviewRoutes } from "../modules/review/review.route";
 
 export const router = Router();
 
@@ -47,6 +48,10 @@ const moduleRoutes = [
   {
     path: "/notification",
     route: NotificationRoutes,
+  },
+  {
+    path: "/review",
+    route: ReviewRoutes,
   },
 
 ];
