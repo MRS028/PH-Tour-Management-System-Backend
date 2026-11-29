@@ -10,11 +10,10 @@ export const createUserSchema = z.object({
     .string({ message: "Password Must be String" })
     .min(8, { message: "Password is too short" })
     .max(50)
-    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/, {
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/, {
       message:
         "Password must contain at least one uppercase letter, one lowercase letter, and one number",
-    })
-    .optional(),
+    }),
   phone: z
     .string({ message: "Phone Must be String" })
     .regex(/^(\+8801\d{9}|01\d{9})$/, {
@@ -39,7 +38,7 @@ export const updateUserSchema = z.object({
     .string({ message: "Password Must be String" })
     .min(8, { message: "Password is too short" })
     .max(50)
-    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/, {
+    .regex(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/, {
       message:
         "Password must contain at least one uppercase letter, one lowercase letter, and one number",
     })

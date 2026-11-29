@@ -37,6 +37,7 @@ export const globalErrorHandlers = async (
   let statusCode = 500;
   let message = "Something went wrong";
   let errorSource: any = [];
+  let code: string | undefined;
 
   if (error.code === 11000) {
     const simplifiedError = handleDuplicateError(error);
@@ -61,6 +62,7 @@ export const globalErrorHandlers = async (
   } else if (error instanceof AppError) {
     statusCode = error.statusCode;
     message = error.message;
+    code = error.code;
   } else if (error instanceof Error) {
     statusCode = 500;
     message = error.message;
@@ -69,6 +71,8 @@ export const globalErrorHandlers = async (
   res.status(statusCode).json({
     success: false,
     message,
+    // machine-readable reason, e.g. EMAIL_NOT_VERIFIED, OTP_EXPIRED
+    ...(code && { code }),
     errorSource,
     error: envVars.NODE_ENV === "development" ? error : null,
     stack: envVars.NODE_ENV === "development" ? error.stack : null,

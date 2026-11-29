@@ -25,7 +25,14 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(
   cors({
-    origin: envVars.FRONTEND_URL,
+    // production: only FRONTEND_URL. development: also any localhost port (Vite may pick 3000, 3001, 5173…)
+    origin: (origin, callback) => {
+      const allowed =
+        !origin ||
+        origin === envVars.FRONTEND_URL ||
+        (envVars.NODE_ENV === "development" && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin));
+      callback(null, allowed);
+    },
     credentials: true,
   })
 );

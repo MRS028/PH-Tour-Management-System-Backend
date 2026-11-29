@@ -7,6 +7,7 @@ import { sendResponse } from "../../utils/sendResponse";
 import { verifyToken } from "../../utils/jwt";
 import { envVars } from "../../config/env";
 import { JwtPayload } from "jsonwebtoken";
+import { OtpService } from "../otp/otp.service";
 
 // const createUser = async (req: Request, res: Response, next: NextFunction) => {
 //   try {
@@ -41,11 +42,23 @@ import { JwtPayload } from "jsonwebtoken";
 const createUser = catchAsync(
   async (req: Request, res: Response, next: NextFunction) => {
     const user = await UserServices.createUser(req.body);
+
+    // the account exists even if the email fails — the user can resend from the verify page
+    let emailSent = true;
+    try {
+      await OtpService.sendVerificationOtp(user.email);
+    } catch {
+      emailSent = false;
+    }
+
+    const { password, ...safeUser } = user.toObject();
     sendResponse(res, {
       success: true,
       statusCode: httpStatus.CREATED,
-      message: "User created successfully",
-      data: user,
+      message: emailSent
+        ? "Account created. We sent a verification code to your email."
+        : "Account created, but we couldn't send the verification email. Please request a new code.",
+      data: { user: safeUser, emailSent },
     });
   }
 );

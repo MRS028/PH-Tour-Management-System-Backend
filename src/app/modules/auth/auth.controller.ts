@@ -24,7 +24,12 @@ const credentialsLogin = catchAsync(
           return next(new AppError(httpStatus.BAD_REQUEST, err.message));
         }
         if (!user) {
-          return next(new AppError(httpStatus.UNAUTHORIZED, info.message));
+          const notVerified = info?.code === "EMAIL_NOT_VERIFIED";
+          return next(
+            new AppError(notVerified ? httpStatus.FORBIDDEN : httpStatus.UNAUTHORIZED, info?.message ?? "Invalid email or password", {
+              code: info?.code,
+            }),
+          );
         }
 
         const userTokens = createUserToken(user);
