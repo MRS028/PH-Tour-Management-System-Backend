@@ -13,6 +13,7 @@ import { Role } from "../user/user.interface";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { onBookingEvent } from "./booking.events";
 import { priceBooking } from "../coupon/coupon.service";
+import { getSettings } from "../settings/settings.service";
 
 const getTransactionId = () => {
   return `TRXN${Date.now()}${Math.floor(Math.random() * 1000)}`;
@@ -30,6 +31,18 @@ const createBooking = async (payload: Partial<IBooking> & { couponCode?: string 
       httpStatus.BAD_REQUEST,
       "Please add your phone number and address to your profile before booking",
       { code: "PROFILE_INCOMPLETE" },
+    );
+  }
+
+  // ID check, when the agency has made it compulsory (Settings → ID verification)
+  const { verification } = await getSettings();
+  if (verification.mode === "required" && user.identity?.status !== "approved") {
+    throw new AppError(
+      httpStatus.FORBIDDEN,
+      user.identity?.status === "pending"
+        ? "Your ID is still being checked. You can book as soon as it's approved — usually within a few hours."
+        : "Please verify your ID (NID and a selfie) from your account before booking.",
+      { code: "IDENTITY_REQUIRED" },
     );
   }
 
