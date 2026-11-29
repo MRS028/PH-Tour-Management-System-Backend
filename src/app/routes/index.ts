@@ -10,6 +10,7 @@ import { StatsRoutes } from "../modules/stats/stats.route";
 import { NotificationRoutes } from "../modules/notification/notification.route";
 import { ReviewRoutes } from "../modules/review/review.route";
 import { InquiryRoutes } from "../modules/inquiry/inquiry.route";
+import { AssistantRoutes } from "../modules/assistant/assistant.route";
 
 export const router = Router();
 
@@ -57,6 +58,10 @@ const moduleRoutes = [
   {
     path: "/inquiry",
     route: InquiryRoutes,
+  },
+  {
+    path: "/assistant",
+    route: AssistantRoutes,
   },
 
 ];

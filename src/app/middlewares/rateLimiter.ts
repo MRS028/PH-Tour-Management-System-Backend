@@ -56,3 +56,6 @@ export const registerLimiter = limiter(60 * MINUTE, 10, "Too many accounts creat
 
 /** Contact form: 5 messages per IP per hour. */
 export const inquiryLimiter = limiter(60 * MINUTE, 5, "You've sent several messages already. We'll reply soon.");
+
+/** AI assistant: 20 messages per IP every 10 minutes (each one costs model tokens). */
+export const assistantLimiter = limiter(10 * MINUTE, 20, "You're sending messages quickly.");
